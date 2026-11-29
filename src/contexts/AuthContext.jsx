@@ -22,13 +22,14 @@
 // IMPORTANT: isActive is a UI convenience only. The real gate is the
 // Firestore security rules - never rely on this flag for anything secret.
 // ============================================
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   updateProfile,
   sendPasswordResetEmail,
+  sendEmailVerification,
   signOut,
 } from 'firebase/auth';
 import {
@@ -70,6 +71,45 @@ export const getUserName = (profile, user) => {
   return words.length
     ? words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
     : 'Member';
+};
+
+// ---- one device at a time (optional) --------------------------
+// When siteData/adminData.singleSession is true (set by hand in the Firebase
+// Console), each sign-in writes a new users/{uid}.sessionId and any other
+// device still signed in to the same account is signed out. Off by default.
+const SESSION_KEY = (uid) => `sessionId:${uid}`;
+const SIGNED_OUT_ELSEWHERE_KEY = 'signedOutElsewhere';
+const SESSION_GRACE_MS = 15000; // ignore stale snapshots right after claiming
+const memorySessions = {}; // fallback where localStorage is blocked
+
+const readSession = (uid) => {
+  try {
+    return localStorage.getItem(SESSION_KEY(uid)) || memorySessions[uid] || null;
+  } catch {
+    return memorySessions[uid] || null;
+  }
+};
+const writeSession = (uid, id) => {
+  memorySessions[uid] = id;
+  try {
+    if (id) localStorage.setItem(SESSION_KEY(uid), id);
+    else localStorage.removeItem(SESSION_KEY(uid));
+  } catch {
+    /* private mode - kept in memory until reload */
+  }
+};
+const newSessionId = () =>
+  (window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
+// Login page shows "signed in on another device" once after a kick-out
+export const takeSignedOutElsewhere = () => {
+  try {
+    const flag = sessionStorage.getItem(SIGNED_OUT_ELSEWHERE_KEY);
+    sessionStorage.removeItem(SIGNED_OUT_ELSEWHERE_KEY);
+    return Boolean(flag);
+  } catch {
+    return false;
+  }
 };
 
 // Name / phone / date of birth typed into the register form, picked up by ensureProfile
@@ -119,6 +159,7 @@ export const AuthProvider = ({ children }) => {
   const [authResolved, setAuthResolved] = useState(false);
   const [dataResolved, setDataResolved] = useState(false);
   const [profileResolved, setProfileResolved] = useState(false);
+  const freshSignIn = useRef(false);
 
   useEffect(() => {
     let unsubProfile = () => {};
@@ -184,14 +225,26 @@ export const AuthProvider = ({ children }) => {
 
   // ---- actions -------------------------------------------------
 
-  const login = (email, password) =>
-    signInWithEmailAndPassword(auth, email.trim(), password);
+  // A fresh sign-in always claims a new session (one device at a time).
+  // Flagged before signing in, so the session check never compares an old id.
+  const login = async (email, password) => {
+    freshSignIn.current = true;
+    try {
+      return await signInWithEmailAndPassword(auth, email.trim(), password);
+    } catch (err) {
+      freshSignIn.current = false;
+      throw err;
+    }
+  };
 
   const register = async ({ name, phone, dateOfBirth, email, password }) => {
     pendingRegistration = { displayName: name.trim(), phone, dateOfBirth };
     try {
       const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
       if (name.trim()) await updateProfile(cred.user, { displayName: name.trim() });
+      // Confirm the email address - shown on My Account and on the owner's
+      // approve / reject page. Not fatal if it fails (resend from My Account).
+      sendEmailVerification(cred.user).catch(() => {});
       return cred;
     } catch (err) {
       pendingRegistration = null;
@@ -201,7 +254,75 @@ export const AuthProvider = ({ children }) => {
 
   const resetPassword = (email) => sendPasswordResetEmail(auth, email.trim());
 
-  const logout = () => signOut(auth);
+  const resendVerification = () =>
+    auth.currentUser ? sendEmailVerification(auth.currentUser) : Promise.resolve();
+
+  // After clicking the link in the email: refresh so emailVerified updates
+  const [, setVerifiedTick] = useState(0);
+  const refreshEmailVerified = async () => {
+    if (!auth.currentUser) return false;
+    await auth.currentUser.reload();
+    await auth.currentUser.getIdToken(true);
+    setVerifiedTick((n) => n + 1);
+    return auth.currentUser.emailVerified;
+  };
+
+  const logout = () => {
+    if (auth.currentUser) writeSession(auth.currentUser.uid, null);
+    return signOut(auth);
+  };
+
+  // ---- one device at a time ------------------------------------
+  const [singleSession, setSingleSession] = useState(false);
+  const claimedAt = useRef(0);
+
+  useEffect(
+    () =>
+      onSnapshot(
+        doc(db, 'siteData', 'adminData'),
+        (snap) => setSingleSession(snap.get('singleSession') === true),
+        () => setSingleSession(false)
+      ),
+    []
+  );
+
+  useEffect(() => {
+    if (!singleSession || !user || !profile) return;
+    if (freshSignIn.current) {
+      freshSignIn.current = false;
+      writeSession(user.uid, null);
+    }
+    const mine = readSession(user.uid);
+
+    // No session on this device yet (just signed in / registered, or the
+    // setting was just turned on) - claim the account for this device
+    if (!mine) {
+      const id = newSessionId();
+      writeSession(user.uid, id);
+      claimedAt.current = Date.now();
+      updateDoc(doc(db, 'users', user.uid), { sessionId: id, sessionAt: serverTimestamp() })
+        .catch(() => {});
+      return;
+    }
+
+    // Owner-provisioned / older profile without a session yet - adopt ours
+    if (!profile.sessionId) {
+      updateDoc(doc(db, 'users', user.uid), { sessionId: mine, sessionAt: serverTimestamp() })
+        .catch(() => {});
+      return;
+    }
+
+    // Someone signed in to this account on another device - sign out here
+    if (profile.sessionId !== mine && Date.now() - claimedAt.current > SESSION_GRACE_MS) {
+      writeSession(user.uid, null);
+      try {
+        sessionStorage.setItem(SIGNED_OUT_ELSEWHERE_KEY, '1');
+      } catch {
+        /* message just won't show */
+      }
+      signOut(auth);
+    }
+  }, [singleSession, user, profile]);
 
   // ---- derived -------------------------------------------------
 
@@ -232,6 +353,9 @@ export const AuthProvider = ({ children }) => {
     login,
     register,
     resetPassword,
+    resendVerification,
+    refreshEmailVerified,
+    emailVerified: Boolean(user?.emailVerified),
     logout,
   };
 

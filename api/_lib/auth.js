@@ -1,5 +1,6 @@
 const { initializeApp, getApps, cert } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
+const { getFirestore } = require('firebase-admin/firestore');
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -32,11 +33,29 @@ async function requireSignedInUser(req) {
   const app = adminApp();
   let decoded;
   try {
-    decoded = await getAuth(app).verifyIdToken(match[1]);
+    // checkRevoked: a member signed out everywhere (approval removed) is
+    // refused at once, not only when their 1-hour token runs out
+    decoded = await getAuth(app).verifyIdToken(match[1], true);
   } catch {
     throw new HttpError(401, 'Your session expired. Please sign in again.');
   }
 
+  return decoded;
+}
+
+// Owner approved this account - same rule as isApproved in firestore.rules
+// (profiles from before self-registration have no approval field = approved)
+async function isApprovedUser(uid) {
+  const snap = await getFirestore(adminApp()).collection('users').doc(uid).get();
+  return snap.exists && (snap.get('approval') || 'approved') === 'approved';
+}
+
+// Signed in AND approved - the server-side gate for member-only content
+async function requireApprovedMember(req) {
+  const decoded = await requireSignedInUser(req);
+  if (!(await isApprovedUser(decoded.uid))) {
+    throw new HttpError(403, 'Your account is waiting for approval.');
+  }
   return decoded;
 }
 
@@ -76,4 +95,4 @@ function handleCors(req, res) {
   return false;
 }
 
-module.exports = { requireSignedInUser, sendError, HttpError, handleCors };
+module.exports = { requireSignedInUser, requireApprovedMember, isApprovedUser, sendError, HttpError, handleCors };

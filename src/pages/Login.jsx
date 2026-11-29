@@ -8,7 +8,7 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Seo from '../components/Seo';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth, takeSignedOutElsewhere } from '../contexts/AuthContext';
 import '../styles/auth.css';
 
 // "+972 50-123 4567" -> "+972501234567"; '' if it isn't 7-15 digits
@@ -65,7 +65,12 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  // Signed out because the account was signed in on another device
+  const [notice, setNotice] = useState(() =>
+    takeSignedOutElsewhere()
+      ? 'You were signed out because this account was signed in on another device.'
+      : ''
+  );
 
   const { login, register, resetPassword } = useAuth();
   const navigate = useNavigate();

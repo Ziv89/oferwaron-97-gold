@@ -53,6 +53,59 @@ function ApprovalStatus({ status }) {
   );
 }
 
+// "Confirm your email" card - until they click the link we emailed them.
+// Shown to the owner on the approve / reject page too.
+function EmailVerification() {
+  const { emailVerified, resendVerification, refreshEmailVerified } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [isError, setIsError] = useState(false);
+
+  if (emailVerified) return null;
+
+  const run = async (action) => {
+    setBusy(true);
+    setMessage('');
+    setIsError(false);
+    try {
+      if (action === 'resend') {
+        await resendVerification();
+        setMessage('Sent! Check your inbox (and the spam folder).');
+      } else if (!(await refreshEmailVerified())) {
+        setMessage('Not confirmed yet - click the link in the email first.');
+      }
+    } catch (err) {
+      setIsError(true);
+      setMessage(err?.code === 'auth/too-many-requests'
+        ? 'Too many attempts. Please wait a few minutes and try again.'
+        : 'Something went wrong. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="strategy-section">
+      <div className="strategy-principle-card">
+        <h2 className="strategy-card-title">Confirm Your Email</h2>
+        <p className="strategy-principle-text">
+          We sent a confirmation link to your email address. Click it to confirm
+          the address is yours - it helps us approve your registration.
+        </p>
+        {message && <p className={isError ? 'auth-error' : 'auth-notice'}>{message}</p>}
+        <div className="strategy-btn-group" style={{ marginTop: '1.5rem' }}>
+          <button type="button" className="strategy-btn strategy-btn-primary" disabled={busy} onClick={() => run('check')}>
+            I've confirmed it
+          </button>
+          <button type="button" className="strategy-btn" disabled={busy} onClick={() => run('resend')}>
+            Resend the email
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function Members() {
   const { user, profile, subscription, expiresAt, isActive, approval, isApproved } = useAuth();
 
@@ -111,6 +164,8 @@ export default function Members() {
           Signed in as {getUserName(profile, user)}
         </p>
       </section>
+
+      <EmailVerification />
 
       {/* ---------- Registration approval (not yet approved) ---------- */}
       {!isApproved && (

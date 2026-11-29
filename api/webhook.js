@@ -126,7 +126,9 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  console.log('📥 Webhook received:', JSON.stringify(req.body, null, 2));
+  // Never log the secret - only the rest of the payload
+  const { secret: _secret, ...loggable } = req.body || {};
+  console.log('📥 Webhook received:', JSON.stringify(loggable, null, 2));
 
   try {
     const { secret, signal, symbol, price, time, takeProfit, stopLoss, message } = req.body;

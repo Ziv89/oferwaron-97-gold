@@ -6,7 +6,7 @@
 
 const { onObjectFinalized, onObjectDeleted } = require("firebase-functions/v2/storage");
 const { onRequest } = require("firebase-functions/v2/https");
-const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+const { onDocumentCreated, onDocumentUpdated } = require("firebase-functions/v2/firestore");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { setGlobalOptions } = require("firebase-functions/v2");
 const { logger } = require("firebase-functions");
@@ -476,12 +476,14 @@ const crypto = require("crypto");
 const REVIEW_LINK_DAYS = 7;
 const REVIEW_ACTIONS = { approve: "approved", reject: "rejected" };
 
-// Review links are signed with a key derived from TV_WEBHOOK_SECRET (a
-// separate key per purpose, no extra secret to manage). Changing that secret
-// invalidates links already sent.
+// Review links are signed with their own secret, so a leaked TradingView
+// webhook URL (which carries TV_WEBHOOK_SECRET) can't be used to forge an
+// approval. Set once with:  firebase functions:secrets:set REVIEW_LINK_SECRET
+// Changing it invalidates links already sent.
+const REVIEW_LINK_SECRET = defineSecret("REVIEW_LINK_SECRET");
 const reviewSignature = (uid, action, exp) =>
   crypto
-    .createHmac("sha256", crypto.createHmac("sha256", TV_WEBHOOK_SECRET.value()).update("registration-review").digest())
+    .createHmac("sha256", REVIEW_LINK_SECRET.value())
     .update(`${uid}:${action}:${exp}`)
     .digest("hex");
 
@@ -499,7 +501,7 @@ const reviewLink = (uid, action) => {
 };
 
 exports.notifyNewRegistration = onDocumentCreated(
-  { document: "users/{uid}", secrets: [WASSENGER_TOKEN, TV_WEBHOOK_SECRET] },
+  { document: "users/{uid}", secrets: [WASSENGER_TOKEN, REVIEW_LINK_SECRET] },
   async (event) => {
     const user = event.data?.data();
     if (!user || user.approval !== "pending") return;
@@ -608,7 +610,7 @@ const reviewPage = (title, body) => `<!DOCTYPE html>
 <body><main class="card">${body}</main></body></html>`;
 
 exports.reviewRegistration = onRequest(
-  { secrets: [TV_WEBHOOK_SECRET], cors: false },
+  { secrets: [REVIEW_LINK_SECRET], cors: false },
   async (req, res) => {
     const src = req.method === "POST" ? { ...req.query, ...req.body } : req.query;
     const uid = String(src.uid || "");
@@ -636,11 +638,15 @@ exports.reviewRegistration = onRequest(
     const user = snap.data();
     const current = user.approval || "approved";
     const target = REVIEW_ACTIONS[action];
+    // Whether they confirmed their email address (Firebase Auth)
+    const emailVerified = await admin.auth().getUser(uid)
+      .then((u) => (u.emailVerified ? "✅ Yes" : "⚠️ Not yet"), () => "-");
     const details = (status) => `<dl>
       <dt>Name</dt><dd>${escapeHtml(user.displayName || "-")}</dd>
       <dt>Phone</dt><dd>${escapeHtml(user.phone || "-")}</dd>
       <dt>Email</dt><dd>${escapeHtml(user.email || "-")}</dd>
       <dt>WhatsApp</dt><dd>${escapeHtml(user.whatsapp || "-")}</dd>
+      <dt>Email verified</dt><dd>${escapeHtml(emailVerified)}</dd>
       <dt>Status</dt><dd>${escapeHtml(status)}</dd>
     </dl>`;
 
@@ -671,6 +677,40 @@ exports.reviewRegistration = onRequest(
       <p>${target === "approved" ? "Their member menu updates immediately." : "They will not get member access."}</p>`));
   }
 );
+
+/**
+ * users/{uid}.approval changed (review link, admin/add-member.js or by hand
+ * in the Firebase Console):
+ *   - every change is recorded in approvalLog/{autoId}
+ *     { uid, email, from, to, at } - owner-only (Firestore rules deny all)
+ *   - approved -> anything else signs the member out on every device:
+ *     their refresh tokens are revoked, so the site and the Vercel stream API
+ *     refuse their current session (Firestore rules already block the data
+ *     the moment approval changes)
+ */
+exports.onApprovalChange = onDocumentUpdated("users/{uid}", async (event) => {
+  const before = event.data.before.get("approval") || "approved";
+  const after = event.data.after.get("approval") || "approved";
+  if (before === after) return;
+
+  const uid = event.params.uid;
+  const tasks = [
+    admin.firestore().collection("approvalLog").add({
+      uid,
+      email: event.data.after.get("email") || "",
+      from: before,
+      to: after,
+      at: admin.firestore.FieldValue.serverTimestamp(),
+    }),
+  ];
+  if (before === "approved") {
+    tasks.push(admin.auth().revokeRefreshTokens(uid).catch((err) => {
+      if (err.code !== "auth/user-not-found") throw err;
+    }));
+  }
+  await Promise.all(tasks);
+  logger.info(`onApprovalChange: ${uid} ${before} -> ${after}`);
+});
 
 /**
  * documents/<name>.pdf -> strategyDocuments/<name> (Strategy page overview)

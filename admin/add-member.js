@@ -243,7 +243,9 @@ async function revoke(email) {
     },
     { merge: true }
   );
-  console.log(`Revoked ${email}. Their /members page updates immediately.`);
+  // Sign them out on every device too
+  await auth.revokeRefreshTokens(user.uid);
+  console.log(`Revoked ${email} and signed them out everywhere. Their /members page updates immediately.`);
 }
 
 // ---- entry -------------------------------------------------------

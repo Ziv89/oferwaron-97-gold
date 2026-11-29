@@ -1,4 +1,4 @@
-const { requireSignedInUser, sendError, HttpError, handleCors } = require('./_lib/auth');
+const { requireSignedInUser, isApprovedUser, sendError, HttpError, handleCors } = require('./_lib/auth');
 const { getLiveInputOverview } = require('./_lib/cloudflare');
 
 module.exports = async (req, res) => {
@@ -7,11 +7,15 @@ module.exports = async (req, res) => {
 
   try {
     if (req.method !== 'GET') throw new HttpError(405, 'Method not allowed.');
-    const isSignedIn = Boolean(req.headers.authorization);
-    if (isSignedIn) await requireSignedInUser(req);
+    // Live / offline is public; the replay list is for approved members only
+    let canSeeReplays = false;
+    if (req.headers.authorization) {
+      const { uid } = await requireSignedInUser(req);
+      canSeeReplays = await isApprovedUser(uid);
+    }
 
     const { live, ingest, replays } = await getLiveInputOverview();
-    return res.status(200).json({ live, ingest, replays: isSignedIn ? replays : [] });
+    return res.status(200).json({ live, ingest, replays: canSeeReplays ? replays : [] });
   } catch (error) {
     return sendError(res, error);
   }

@@ -1,4 +1,4 @@
-const { requireSignedInUser, sendError, HttpError, handleCors } = require('./_lib/auth');
+const { requireApprovedMember, sendError, HttpError, handleCors } = require('./_lib/auth');
 const { embedUrlFor, getLiveInputOverview, env } = require('./_lib/cloudflare');
 
 module.exports = async (req, res) => {
@@ -10,7 +10,7 @@ module.exports = async (req, res) => {
 
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
     const target = String(body.target || 'live');
-    await requireSignedInUser(req);
+    await requireApprovedMember(req);
     let uid;
 
     if (target === 'live') {

@@ -31,7 +31,8 @@ service cloud.firestore {
 
     // A member's own profile. Created on registration / first sign-in
     // (ensureProfile) always as approval 'pending', and updated for
-    // lastSeenAt / TradingView username requests only. 'approval' is changed
+    // lastSeenAt / TradingView username requests / the one-device-at-a-time
+    // session id (siteData/adminData.singleSession) only. 'approval' is changed
     // by the owner only (Firebase Console or admin/add-member.js).
     match /users/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
@@ -52,7 +53,10 @@ service cloud.firestore {
             || request.resource.data.dateOfBirth.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'));
       allow update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['tvUsername', 'tvAccessRequestedAt', 'lastSeenAt']);
+             .hasOnly(['tvUsername', 'tvAccessRequestedAt', 'lastSeenAt', 'sessionId', 'sessionAt'])
+        && (!('sessionId' in request.resource.data)
+            || (request.resource.data.sessionId is string
+                && request.resource.data.sessionId.size() <= 64));
       allow delete: if false;
     }
 
@@ -109,6 +113,12 @@ service cloud.firestore {
     match /tradingview/alerts/tvMessages/{alertId} {
       allow read: if request.auth != null && isApproved(request.auth.uid);
       allow write: if false;
+    }
+
+    // approvalLog - history of approval changes, written only by the
+    // onApprovalChange Cloud Function. Owner reads it in the Firebase Console.
+    match /approvalLog/{entryId} {
+      allow read, write: if false;
     }
 
     // Everything else denied by default.

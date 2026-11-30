@@ -17,6 +17,7 @@ import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import Seo from '../components/Seo';
 import { useAuth, getUserName } from '../contexts/AuthContext';
 import { WhatsAppQrButton } from '../components/WhatsAppQr';
+import BitPaymentStep from '../components/BitPaymentStep';
 import { FaWhatsapp } from 'react-icons/fa';
 import { db } from '../services/firebase';
 import '../styles/auth.css';
@@ -185,9 +186,10 @@ export default function Members() {
               <>
                 <ApprovalStatus status="pending" />
                 <p className="strategy-principle-text">
-                  Thanks for registering! Your account is waiting for approval.
-                  Once approved, Live Trading and the member areas open up here
-                  automatically - no need to sign in again.
+                  Thanks for registering! Your account is approved once your Bit
+                  payment is confirmed (see Pay with Bit below). Live Trading and
+                  the member areas then open up here automatically - no need to
+                  sign in again.
                 </p>
               </>
             )}
@@ -201,6 +203,9 @@ export default function Members() {
           </div>
         </section>
       )}
+
+      {/* ---------- Bit payment (pending only) - approval follows it ---------- */}
+      {!isApproved && approval !== 'rejected' && <BitPaymentStep />}
 
       {/* ---------- Subscription status ---------- */}
       {isApproved && (

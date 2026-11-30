@@ -32,7 +32,9 @@ service cloud.firestore {
     // A member's own profile. Created on registration / first sign-in
     // (ensureProfile) always as approval 'pending', and updated for
     // lastSeenAt / TradingView username requests / the one-device-at-a-time
-    // session id (siteData/adminData.singleSession) only. 'approval' is changed
+    // session id (siteData/adminData.singleSession) / the Bit payment report
+    // only. A pending member may set paymentStatus to 'reported' (once, until
+    // the owner answers) - only the owner's link can set 'confirmed'. 'approval' is changed
     // by the owner only (Firebase Console or admin/add-member.js).
     match /users/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
@@ -53,10 +55,22 @@ service cloud.firestore {
             || request.resource.data.dateOfBirth.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'));
       allow update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['tvUsername', 'tvAccessRequestedAt', 'lastSeenAt', 'sessionId', 'sessionAt'])
+             .hasOnly(['tvUsername', 'tvAccessRequestedAt', 'lastSeenAt', 'sessionId', 'sessionAt',
+                       'paymentStatus', 'paymentReportedAt', 'paymentName', 'paymentNote'])
         && (!('sessionId' in request.resource.data)
             || (request.resource.data.sessionId is string
-                && request.resource.data.sessionId.size() <= 64));
+                && request.resource.data.sessionId.size() <= 64))
+        && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['paymentStatus', 'paymentReportedAt', 'paymentName', 'paymentNote'])
+            || (resource.data.get('approval', 'approved') == 'pending'
+                && resource.data.get('paymentStatus', 'unpaid') != 'reported'
+                && request.resource.data.paymentStatus == 'reported'
+                && request.resource.data.paymentReportedAt == request.time
+                && request.resource.data.paymentName is string
+                && request.resource.data.paymentName.size() > 0
+                && request.resource.data.paymentName.size() <= 80
+                && request.resource.data.paymentNote is string
+                && request.resource.data.paymentNote.size() <= 300));
       allow delete: if false;
     }
 

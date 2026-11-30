@@ -8,31 +8,10 @@ import Seo from '../components/Seo';
 import { useOwnerDetails } from '../App';
 import { useScancodeImageState, SCANCODE } from '../services/scancodeImages';
 import { WhatsAppQrButton, ScancodeLightbox } from '../components/WhatsAppQr';
+import { BitLogo, formatIls, PRICE_QR_ALT } from '../components/BitPay';
 import { SiGmail } from 'react-icons/si';
 import { FaWhatsapp } from 'react-icons/fa';
 import '../styles/auth.css';
-
-const PRICE_QR_ALT = 'Scan to pay with Bit';
-// 300 -> "₪300" (siteData/ownerDetails.bitPrice)
-const formatIls = (amount) => `₪${amount.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
-
-// Bit wordmark - white "bit" on the teal Bit button
-const BitLogo = () => (
-  <svg className="bit-logo" viewBox="0 0 64 40" width="1.6em" height="1em" aria-hidden="true">
-    <text
-      x="32"
-      y="31"
-      textAnchor="middle"
-      fill="currentColor"
-      fontFamily="'Arial Rounded MT Bold', 'Nunito', 'Varela Round', Arial, sans-serif"
-      fontWeight="800"
-      fontSize="34"
-      letterSpacing="-1"
-    >
-      bit
-    </text>
-  </svg>
-);
 
 function Pricing() {
   // Get contact data from Firebase

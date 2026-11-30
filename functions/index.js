@@ -454,13 +454,17 @@ exports.rollTradingTiming = onSchedule(
 );
 
 /**
- * New registration -> WhatsApp message to the owner, with Approve / Reject links
+ * Registration -> Bit payment -> approval, all by WhatsApp to the owner
  *
- * Fires when users/{uid} is created as approval 'pending' (the site's
- * register form, or the first sign-in of an account made in the Console).
- * The message carries two signed links to reviewRegistration (below); you
- * can also still approve / reject in Firestore -> users/{uid} -> approval,
- * or with node admin/add-member.js --approve / --reject <email>.
+ *   1. users/{uid} created as approval 'pending' (register form, or the first
+ *      sign-in of an account made in the Console) -> "new registration"
+ *      message with a Reject link only.
+ *   2. The member pays with Bit and presses "I've paid" in My Account
+ *      (paymentStatus 'reported') -> "payment reported" message with
+ *      Payment received - approve / Payment not found links.
+ * Links go to reviewRegistration (below). You can still approve / reject in
+ * Firestore -> users/{uid} -> approval, or with
+ * node admin/add-member.js --approve / --reject <email>.
  *
  * The owner's number lives in adminData/ownerDetails.whatsapp (e.g.
  * "+972..."). Unlike siteData that doc is closed to every client by the
@@ -468,13 +472,30 @@ exports.rollTradingTiming = onSchedule(
  * (WASSENGER_TOKEN secret); adminData/ownerDetails.callmebotApiKey is used
  * instead when there's no Wassenger token.
  *
- * A failed send is logged and recorded on _debug/lastRegistrationAlert but
+ * A failed send is logged and recorded on _debug/lastRegistrationAlert
+ * (or _debug/lastPaymentAlert) but
  * never retried, so a provider outage can't spam you later.
  */
 const crypto = require("crypto");
 
 const REVIEW_LINK_DAYS = 7;
-const REVIEW_ACTIONS = { approve: "approved", reject: "rejected" };
+const REVIEW_ACTIONS = {
+  approve: {
+    approval: "approved", verb: "✅ Payment received - approve", button: "approve",
+    question: "Bit payment received? Approve this member", done: "✅ Approved",
+    after: "Payment confirmed. Their member menu updates immediately.",
+  },
+  reject: {
+    approval: "rejected", verb: "❌ Reject", button: "reject",
+    question: "Reject this registration?", done: "❌ Rejected",
+    after: "They will not get member access.",
+  },
+  nopay: {
+    approval: null, verb: "⚠️ Payment not found", button: "reject",
+    question: "Couldn't find their Bit payment?", done: "⚠️ Marked as not found",
+    after: "They see it in My Account and can pay / report again. Still pending.",
+  },
+};
 
 // Review links are signed with their own secret, so a leaked TradingView
 // webhook URL (which carries TV_WEBHOOK_SECRET) can't be used to forge an
@@ -500,92 +521,137 @@ const reviewLink = (uid, action) => {
   return `https://europe-west1-${project}.cloudfunctions.net/reviewRegistration?${qs}`;
 };
 
+// Sends `text` to the owner's WhatsApp (adminData/ownerDetails.whatsapp) via
+// Wassenger, or CallMeBot when there's no Wassenger token. Never retried, so a
+// provider outage can't spam you later. Result goes to _debug/<debugDoc>.
+async function sendOwnerWhatsApp(text, debugDoc, extra = {}) {
+  const owner = (await admin.firestore()
+    .collection("adminData").doc("ownerDetails").get()).data() || {};
+  const wassengerToken = WASSENGER_TOKEN.value() || owner.wassengerToken;
+  let stage = "SENT";
+  let error = null;
+  let provider = null;
+  let request = null;
+  if (owner.whatsapp && wassengerToken) {
+    provider = "wassenger";
+    request = fetch("https://api.wassenger.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Token": wassengerToken,
+      },
+      body: JSON.stringify({ phone: owner.whatsapp, message: text }),
+    });
+  } else if (owner.whatsapp && owner.callmebotApiKey) {
+    provider = "callmebot";
+    request = fetch(
+      "https://api.callmebot.com/whatsapp.php" +
+      `?phone=${encodeURIComponent(owner.whatsapp)}` +
+      `&text=${encodeURIComponent(text)}` +
+      `&apikey=${encodeURIComponent(owner.callmebotApiKey)}`);
+  }
+
+  if (!request) {
+    stage = "ERROR";
+    error = "adminData/ownerDetails needs whatsapp (and a WASSENGER_TOKEN " +
+      "secret or callmebotApiKey)";
+  } else {
+    try {
+      const res = await request;
+      if (!res.ok) {
+        stage = "ERROR";
+        error = `HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`;
+      }
+    } catch (err) {
+      stage = "ERROR";
+      error = String(err);
+    }
+  }
+
+  if (error) console.error(`Owner WhatsApp (${debugDoc}) failed`, error);
+
+  await admin.firestore().collection("_debug").doc(debugDoc).set({
+    at: admin.firestore.FieldValue.serverTimestamp(),
+    provider,
+    stage,
+    error,
+    ...extra,
+  });
+}
+
+// Access price shown on Pricing (siteData/ownerDetails.bitPrice), e.g. "₪300"
+const bitPriceText = async () => {
+  const price = (await admin.firestore().collection("siteData").doc("ownerDetails").get()).get("bitPrice");
+  return price ? `₪${price}` : "-";
+};
+
+// New registration: details + a Reject link only. Approval waits for the Bit
+// payment - the approve link comes with the "payment reported" message below.
 exports.notifyNewRegistration = onDocumentCreated(
   { document: "users/{uid}", secrets: [WASSENGER_TOKEN, REVIEW_LINK_SECRET] },
   async (event) => {
     const user = event.data?.data();
     if (!user || user.approval !== "pending") return;
-
-    const owner = (await admin.firestore()
-      .collection("adminData").doc("ownerDetails").get()).data() || {};
     const uid = event.params.uid;
 
     const text = [
-      "🔔 New 97% Gold registration - awaiting approval",
+      "🔔 New 97% Gold registration - waiting for Bit payment",
       `Name: ${user.displayName || "-"}`,
       `Phone: ${user.phone || "-"}`,
       `Email: ${user.email || "-"}`,
-      `WhatsApp: ${user.whatsapp || "-"}`,
       `Date of birth: ${user.dateOfBirth || "-"}`,
       "",
-      `✅ Approve: ${reviewLink(uid, "approve")}`,
+      "You'll get the approve link once they report their Bit payment.",
       "",
-      `❌ Reject: ${reviewLink(uid, "reject")}`,
-      "",
-      `Links expire in ${REVIEW_LINK_DAYS} days.`,
+      `❌ Reject (spam / not welcome): ${reviewLink(uid, "reject")}`,
     ].join("\n");
 
-    const wassengerToken = WASSENGER_TOKEN.value() || owner.wassengerToken;
-    let stage = "SENT";
-    let error = null;
-    let provider = null;
-    let request = null;
-    if (owner.whatsapp && wassengerToken) {
-      provider = "wassenger";
-      request = fetch("https://api.wassenger.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Token": wassengerToken,
-        },
-        body: JSON.stringify({phone: owner.whatsapp, message: text}),
-      });
-    } else if (owner.whatsapp && owner.callmebotApiKey) {
-      provider = "callmebot";
-      request = fetch(
-        "https://api.callmebot.com/whatsapp.php" +
-        `?phone=${encodeURIComponent(owner.whatsapp)}` +
-        `&text=${encodeURIComponent(text)}` +
-        `&apikey=${encodeURIComponent(owner.callmebotApiKey)}`);
-    }
+    await sendOwnerWhatsApp(text, "lastRegistrationAlert", { uid });
+  }
+);
 
-    if (!request) {
-      stage = "ERROR";
-      error = "adminData/ownerDetails needs whatsapp (and a WASSENGER_TOKEN " +
-        "secret or callmebotApiKey)";
-    } else {
-      try {
-        const res = await request;
-        if (!res.ok) {
-          stage = "ERROR";
-          error = `HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`;
-        }
-      } catch (err) {
-        stage = "ERROR";
-        error = String(err);
-      }
-    }
+// A pending member pressed "I've paid" in My Account (paymentStatus ->
+// 'reported'): ask the owner to check Bit and confirm.
+exports.notifyPaymentReported = onDocumentUpdated(
+  { document: "users/{uid}", secrets: [WASSENGER_TOKEN, REVIEW_LINK_SECRET] },
+  async (event) => {
+    const before = event.data.before.data() || {};
+    const user = event.data.after.data() || {};
+    if (before.paymentStatus === "reported" || user.paymentStatus !== "reported") return;
+    if ((user.approval || "approved") !== "pending") return;
+    const uid = event.params.uid;
 
-    if (error) console.error("Registration WhatsApp alert failed", error);
+    const text = [
+      "💳 Bit payment reported - please check your Bit app",
+      `Member: ${user.displayName || "-"} (${user.email || "-"})`,
+      `Phone: ${user.phone || "-"}`,
+      `Name on Bit: ${user.paymentName || "-"}`,
+      user.paymentNote ? `Note: ${user.paymentNote}` : null,
+      `Price: ${await bitPriceText()}`,
+      "",
+      `✅ Payment received - approve: ${reviewLink(uid, "approve")}`,
+      "",
+      `⚠️ Payment not found: ${reviewLink(uid, "nopay")}`,
+      "",
+      `Links expire in ${REVIEW_LINK_DAYS} days.`,
+    ].filter((line) => line !== null).join("\n");
 
-    await admin.firestore().collection("_debug").doc("lastRegistrationAlert").set({
-      at: admin.firestore.FieldValue.serverTimestamp(),
-      uid,
-      provider,
-      stage,
-      error,
-    });
+    await sendOwnerWhatsApp(text, "lastPaymentAlert", { uid });
   }
 );
 
 /**
- * Approve / Reject link from the registration WhatsApp message
+ * Links from the WhatsApp messages above:
+ *   approve - payment received: approval = approved, paymentStatus = confirmed
+ *   reject  - approval = rejected
+ *   nopay   - payment not found: paymentStatus back to unpaid (member is told
+ *             and can report again); approval stays pending
  *
  * GET  shows who it is and a confirm button - nothing changes yet, so
  *      WhatsApp's link preview (which opens links by itself) can't decide.
- * POST (the button) checks the signature + expiry and sets
- *      users/{uid}.approval = approved | rejected, plus approvedAt /
- *      rejectedAt - the same as admin/add-member.js --approve / --reject.
+ * POST (the button) checks the signature + expiry and saves the change.
+ * The Console / admin/add-member.js --approve still work as an override
+ * (e.g. paid in cash).
  */
 const escapeHtml = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
@@ -637,29 +703,40 @@ exports.reviewRegistration = onRequest(
     }
     const user = snap.data();
     const current = user.approval || "approved";
-    const target = REVIEW_ACTIONS[action];
+    const payment = user.paymentStatus || "unpaid";
+    const act = REVIEW_ACTIONS[action];
     // Whether they confirmed their email address (Firebase Auth)
     const emailVerified = await admin.auth().getUser(uid)
       .then((u) => (u.emailVerified ? "✅ Yes" : "⚠️ Not yet"), () => "-");
-    const details = (status) => `<dl>
+    const reported = user.paymentReportedAt?.toDate?.();
+    const details = (status, paymentStatus) => `<dl>
       <dt>Name</dt><dd>${escapeHtml(user.displayName || "-")}</dd>
       <dt>Phone</dt><dd>${escapeHtml(user.phone || "-")}</dd>
       <dt>Email</dt><dd>${escapeHtml(user.email || "-")}</dd>
-      <dt>WhatsApp</dt><dd>${escapeHtml(user.whatsapp || "-")}</dd>
       <dt>Email verified</dt><dd>${escapeHtml(emailVerified)}</dd>
+      <dt>Name on Bit</dt><dd>${escapeHtml(user.paymentName || "-")}</dd>
+      ${user.paymentNote ? `<dt>Note</dt><dd>${escapeHtml(user.paymentNote)}</dd>` : ""}
+      <dt>Reported</dt><dd>${reported ? escapeHtml(reported.toLocaleString("en-GB", { timeZone: ALERT_TIME_ZONE })) : "-"}</dd>
+      <dt>Payment</dt><dd>${escapeHtml(paymentStatus)}</dd>
       <dt>Status</dt><dd>${escapeHtml(status)}</dd>
     </dl>`;
 
+    // Nothing left to do for this link
+    const done =
+      (action === "nopay" && (payment !== "reported" || current !== "pending")) ||
+      (action !== "nopay" && current === act.approval);
+    if (done) {
+      res.send(reviewPage("Already done", `<h1>Already handled</h1>${details(current, payment)}`));
+      return;
+    }
+
     if (req.method === "GET") {
-      if (current === target) {
-        res.send(reviewPage("Already done", `<h1>Already ${escapeHtml(target)}</h1>${details(current)}`));
-        return;
-      }
       const hidden = ["uid", "action", "exp", "sig"]
         .map((k) => `<input type="hidden" name="${k}" value="${escapeHtml(src[k])}">`).join("");
-      const verb = action === "approve" ? "Approve" : "Reject";
-      res.send(reviewPage(`${verb} registration`, `<h1>${verb} this registration?</h1>${details(current)}
-        <form method="POST">${hidden}<button class="${action}" type="submit">${action === "approve" ? "✅" : "❌"} ${verb}</button></form>`));
+      const warn = action === "approve" && payment !== "reported" ?
+        "<p>⚠️ They haven't reported a Bit payment yet.</p>" : "";
+      res.send(reviewPage(act.verb, `<h1>${escapeHtml(act.question)}</h1>${details(current, payment)}${warn}
+        <form method="POST">${hidden}<button class="${act.button}" type="submit">${escapeHtml(act.verb)}</button></form>`));
       return;
     }
 
@@ -668,13 +745,15 @@ exports.reviewRegistration = onRequest(
       return;
     }
 
-    await userRef.set(
-      { approval: target, [`${target}At`]: admin.firestore.Timestamp.now() },
-      { merge: true }
-    );
-    logger.info(`reviewRegistration: ${uid} ${current} -> ${target}`);
-    res.send(reviewPage("Done", `<h1>${target === "approved" ? "✅ Approved" : "❌ Rejected"}</h1>${details(target)}
-      <p>${target === "approved" ? "Their member menu updates immediately." : "They will not get member access."}</p>`));
+    const now = admin.firestore.Timestamp.now();
+    const update =
+      action === "approve" ? { approval: "approved", approvedAt: now, paymentStatus: "confirmed", paymentConfirmedAt: now } :
+      action === "reject" ? { approval: "rejected", rejectedAt: now } :
+      { paymentStatus: "unpaid", paymentNotFoundAt: now };
+    await userRef.set(update, { merge: true });
+    logger.info(`reviewRegistration: ${uid} ${action} (approval ${current}, payment ${payment})`);
+    res.send(reviewPage("Done", `<h1>${escapeHtml(act.done)}</h1>${details(update.approval || current, update.paymentStatus || payment)}
+      <p>${escapeHtml(act.after)}</p>`));
   }
 );
 

@@ -140,9 +140,12 @@ const ALERT_PARENS = /\([^()\n]*[^()\s][^()\n]*\)/;
 // Raw JSON (starts with "{" or has "key": in it) is a broken webhook payload,
 // not an alert - rejected even when it contains 3 icons and "(text)"
 const RAW_JSON = /^[\s"'“”]*\{|["“”][\w.-]+\\*["“”]\s*:/;
+// Trade result: "+$47,539.08 (V5-5M)", "-$116.80 (V5-1M)" - valid without icons
+const ALERT_PNL = /[+\-−]?\s*\$\s*\d[\d,]*(?:\.\d+)?\s*\([^()\n]*[^()\s][^()\n]*\)/;
 const isAlertFormat = (value) => {
   const text = String(value || '');
-  return !RAW_JSON.test(text) && (text.match(ALERT_ICONS) || []).length >= 3 && ALERT_PARENS.test(text);
+  return !RAW_JSON.test(text) &&
+    (ALERT_PNL.test(text) || ((text.match(ALERT_ICONS) || []).length >= 3 && ALERT_PARENS.test(text)));
 };
 
 export const isProperAlert = (alert) =>

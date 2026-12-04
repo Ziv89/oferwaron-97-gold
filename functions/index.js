@@ -320,7 +320,7 @@ exports.tvAlertMessage = onRequest(
         messagecontent: message,
         symbol,
         date,
-        expireAt: admin.firestore.Timestamp.fromMillis(israelMidnight(date.toMillis(), 1)),
+        expireAt: admin.firestore.Timestamp.fromMillis(israelMidnight(date.toMillis(), 1) + 60 * 60 * 1000),
       });
       // merge: keep fields set by hand on this doc (e.g. groupName)
       batch.set(tvAlertsDoc(), { messagecontent: message, symbol, date }, { merge: true });
@@ -365,15 +365,14 @@ exports.tvAlertMessage = onRequest(
 
 
 exports.deleteDailyAlerts = onSchedule(
-  { schedule: "0 0 * * *", timeZone: ALERT_TIME_ZONE },
+  { schedule: "0 1 * * *", timeZone: ALERT_TIME_ZONE },
   async () => {
     const startOfToday = admin.firestore.Timestamp.fromMillis(israelMidnight(Date.now()));
     const db = admin.firestore();
     const writer = db.bulkWriter();
     let deleted = 0;
 
-    // Whole collection (one day of alerts at most), so docs with no `date`
-    // (e.g. added by hand in the Console) go too - by their creation time
+
     const all = await tvAlertsDoc().collection("tvMessages").get();
     all.forEach((doc) => {
       const sent = doc.get("date")?.toMillis?.() ?? doc.createTime.toMillis();

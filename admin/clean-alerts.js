@@ -1,19 +1,4 @@
-#!/usr/bin/env node
-/**
- * clean-alerts.js - delete Live Alerts that don't follow the alert format.
- *
- * A valid alert includes 3 icons and "(text)", with any other text around
- * them, e.g. "🟨🟨🟨 (V5-1M)", "LONG 🟨🟨🟨 (V5-1M) | text" or
- * "💥🚀💫 (V4-2H)" (same rule as functions/index.js isAlertFormat).
- * Anything else in tradingview/alerts/tvMessages is removed.
- *
- * Run from the REPO ROOT:
- *   node admin/clean-alerts.js          (dry run - only lists what would go)
- *   node admin/clean-alerts.js --delete (actually deletes)
- *
- * Uses admin/serviceAccount.json or GOOGLE_APPLICATION_CREDENTIALS,
- * like add-member.js.
- */
+
 const { initializeApp, cert, applicationDefault } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const path = require('path');
@@ -29,12 +14,10 @@ if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
   process.exit(1);
 }
 
-// Keep in sync with functions/index.js and src/services/alertMessages.js
+
 const ICON = String.raw`(?:\p{RI}\p{RI}|[\p{Extended_Pictographic}\p{Emoji_Presentation}][️\p{EMod}]?(?:‍\p{Extended_Pictographic}[️\p{EMod}]?)*)`;
 const ALERT_ICONS = new RegExp(ICON, 'gu');
 const ALERT_PARENS = /\([^()\n]*[^()\s][^()\n]*\)/;
-// Raw JSON (starts with "{" or has "key": in it) is a broken webhook payload,
-// not an alert - rejected even when it contains 3 icons and "(text)"
 const RAW_JSON = /^[\s"'“”]*\{|["“”][\w.-]+\\*["“”]\s*:/;
 // Trade result: "+$47,539.08 (V5-5M)", "-$116.80 (V5-1M)" - valid without icons
 const ALERT_PNL = /[+\-−]?\s*\$\s*\d[\d,]*(?:\.\d+)?\s*\([^()\n]*[^()\s][^()\n]*\)/;

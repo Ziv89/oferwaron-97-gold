@@ -68,8 +68,7 @@ export const subscribeToAlertChatVisible = (onChange) => {
   return () => visibilityListeners.delete(onChange);
 };
 
-// tradingview/alerts/tvMessages/{id} - TradingView alerts written by the
-// tvAlertMessage Cloud Function. Read-gated by Firestore rules to approved members.
+
 const MAX_ALERTS = 50;
 
 // Alerts last until the end of the day they were sent: at 00:00 Israel time
@@ -123,7 +122,7 @@ export const israelTime = (now = Date.now()) => {
 export const isAlertExpired = (alert, now = Date.now()) =>
   Boolean(
     (alert.expireAt && alert.expireAt.toMillis() <= now) ||
-    (alert.date?.toMillis && israelDay.format(alert.date.toMillis()) !== israelDay.format(now))
+(alert.date?.toMillis && israelDay.format(alert.date.toMillis()) < israelDay.format(now - 60 * 60 * 1000))
   );
 
 // An unfilled TradingView placeholder ("{{strategy.order.alert_message}}")

@@ -528,7 +528,7 @@ export default function LiveAlertsFeed() {
 
       <div className="wa-chat-body" ref={chatRef} onScroll={handleChatScroll} aria-live="polite">
         <div className="wa-chat-system">
-          <FaClock /> Messages disappear at midnight (00:00)
+          <FaClock /> Messages disappear at (01:00)
         </div>
 
         {error ? (

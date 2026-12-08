@@ -21,7 +21,10 @@ const DIZZY_STAR = starPoints(23, 12.5, 9, 4, 5);
 
 const ICONS = {
   '🟨': square('#ffd21f', '#e09b00', '#fff6b0'),
-  '🟪': square('#ad4fc6', '#7b2a93', '#f0c8ff'),
+  '🟪': square('#c42f8e', '#8e1b66', '#ffc2e8'),
+  // White square - drawn here so Windows doesn't show its lilac one
+  '⬜': square('#eceef0', '#c4c8cd', '#ffffff'),
+  '◻': square('#eceef0', '#c4c8cd', '#ffffff'),
   '🟧': square('#ff9500', '#d46a00', '#ffd9a0'),
   '🟩': square('#43c049', '#25862a', '#c8ffc8'),
   '🟥': square('#ef3b36', '#b51d19', '#ffc4c0'),

@@ -95,4 +95,4 @@ function handleCors(req, res) {
   return false;
 }
 
-module.exports = { requireSignedInUser, requireApprovedMember, isApprovedUser, sendError, HttpError, handleCors };
+module.exports = { adminApp, requireSignedInUser, requireApprovedMember, isApprovedUser, sendError, HttpError, handleCors };

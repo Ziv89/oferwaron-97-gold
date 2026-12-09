@@ -31,6 +31,8 @@ import {
   sendPasswordResetEmail,
   sendEmailVerification,
   signOut,
+  reauthenticateWithCredential,
+  EmailAuthProvider,
 } from 'firebase/auth';
 import {
   doc,
@@ -41,6 +43,7 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { auth, db } from '../services/firebase';
+import { apiUrl } from '../utils/apiUrl';
 
 const AuthContext = createContext(null);
 
@@ -272,6 +275,28 @@ export const AuthProvider = ({ children }) => {
     return signOut(auth);
   };
 
+  // Permanently delete the signed-in account (/delete-account page).
+  // Confirms the password first - the server only accepts a sign-in from
+  // the last 10 minutes - then /api/delete-account removes the profile,
+  // subscription and login, and this device signs out.
+  const deleteAccount = async (password) => {
+    const current = auth.currentUser;
+    if (!current) throw new Error('Please sign in first.');
+    await reauthenticateWithCredential(current, EmailAuthProvider.credential(current.email, password));
+    const idToken = await current.getIdToken(true);
+    const response = await fetch(apiUrl('/api/delete-account'), {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${idToken}`, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || 'Could not delete the account. Please try again.');
+    }
+    writeSession(current.uid, null);
+    await signOut(auth).catch(() => {});
+  };
+
   // ---- one device at a time ------------------------------------
   const [singleSession, setSingleSession] = useState(false);
   const claimedAt = useRef(0);
@@ -357,6 +382,7 @@ export const AuthProvider = ({ children }) => {
     refreshEmailVerified,
     emailVerified: Boolean(user?.emailVerified),
     logout,
+    deleteAccount,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

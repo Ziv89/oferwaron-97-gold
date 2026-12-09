@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Gold accent for Live Alert notifications -->
+    <color name="notification_gold">#D4AF37</color>
+    <color name="splash_background">#0A0A0A</color>
+</resources>

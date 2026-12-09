@@ -36,11 +36,14 @@ import Members from './pages/Members';
 import Core from './pages/Core';
 import LiveStream from './pages/LiveStream';
 import VipLounge from './pages/VipLounge';
+import Privacy from './pages/Privacy';
+import DeleteAccount from './pages/DeleteAccount';
 
 // Auth
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import LiveAlertNotifier from './components/LiveAlertNotifier';
+import PushNotifications from './components/PushNotifications';
 
 // ✅ Firebase
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
@@ -50,6 +53,10 @@ import { isNativeApp } from './utils/apiUrl';
 import { useIsSmallScreen, useSocialLinks } from './utils/socialLinks';
 
 const SantaLogo = SantaLogoNew; 
+// Android app: no pricing / payment screens (Google Play only allows its own
+// billing for paid digital access) - members register and pay on the website
+const IN_APP = isNativeApp();
+
 const LOADING_STATS = {
   dd: '...',
   tradingwinRate: '...',
@@ -425,7 +432,7 @@ const Header = () => {
     ...(approvedMember ? [
       { to: '/strategy', label: 'Strategy' },
       { to: '/trading', label: 'Live Trading' },
-      { to: '/pricing', label: 'Pricing' },
+      ...(IN_APP ? [] : [{ to: '/pricing', label: 'Pricing' }]),
       { to: '/youtube', label: 'YouTube' },
     ] : []),
     ...(approvedMember ? [
@@ -588,7 +595,7 @@ const Footer = () => {
               <FaChessKnight className="footer-link-icon" style={{ color: FOOTER_ICON_COLORS.strategy }} />Strategy
             </NavLink>
           )}
-          {approvedMember && (
+          {approvedMember && !IN_APP && (
             <NavLink to="/pricing" className="footer-link">
               <FaMoneyBillWave className="footer-link-icon" style={{ color: FOOTER_ICON_COLORS.pricing }} />Pricing
             </NavLink>
@@ -642,6 +649,11 @@ const Footer = () => {
       </div>
 
       <div className="footer-bottom">
+        <p className="footer-legal-links">
+          <NavLink to="/privacy" className="footer-link">Privacy Policy</NavLink>
+          {' · '}
+          <NavLink to="/delete-account" className="footer-link">Delete Account</NavLink>
+        </p>
         <p>© {new Date().getFullYear()} Ofer Waron | All Rights Reserved</p>
       </div>
     </footer>
@@ -682,9 +694,11 @@ function App() {
               <Route
                 path="/pricing"
                 element={
-                  <ProtectedRoute requireApproved>
-                    <Pricing />
-                  </ProtectedRoute>
+                  IN_APP ? <Navigate to="/" replace /> : (
+                    <ProtectedRoute requireApproved>
+                      <Pricing />
+                    </ProtectedRoute>
+                  )
                 }
               />
               <Route
@@ -713,6 +727,8 @@ function App() {
                 }
               />
               <Route path="/login" element={<Login />} />
+              <Route path="/privacy" element={<Privacy />} />
+              <Route path="/delete-account" element={<DeleteAccount />} />
               <Route
                 path="/members"
                 element={
@@ -750,6 +766,7 @@ function App() {
           </main>
           <Footer />
           <LiveAlertNotifier />
+          <PushNotifications />
         </div>
         {/* Vercel Analytics only works on the website, not inside the Android app */}
         {!isNativeApp() && <Analytics />}

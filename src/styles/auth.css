@@ -1756,3 +1756,59 @@
     animation: none;
   }
 }
+
+/* ---------- Privacy Policy / Delete Account ---------- */
+.legal-card {
+  text-align: left;
+}
+
+.legal-list {
+  margin: 0.5rem 0 1rem;
+  padding-left: 1.25rem;
+  line-height: 1.6;
+  color: inherit;
+}
+
+.legal-list li + li {
+  margin-top: 0.4rem;
+}
+
+.legal-card a,
+.legal-list a {
+  color: #d4af37;
+}
+
+.strategy-btn.strategy-btn-danger {
+  color: #fff;
+  background: linear-gradient(135deg, #b3261e, #8c1d18);
+  border-color: #b3261e;
+}
+
+.strategy-btn.strategy-btn-danger:hover:not(:disabled) {
+  background: linear-gradient(135deg, #c8352c, #a3221c);
+}
+
+.strategy-btn.strategy-btn-danger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Footer bottom line: Privacy Policy · Delete Account */
+.footer-bottom .footer-legal-links {
+  margin-bottom: 0.4rem;
+}
+
+.footer-bottom .footer-legal-links .footer-link {
+  display: inline;
+  padding: 0;
+  margin: 0;
+}
+
+.auth-card .legal-list,
+.auth-card .legal-list li {
+  text-align: left;
+}
+
+.auth-card .strategy-principle-text + .strategy-principle-text {
+  margin-top: 0.75rem;
+}

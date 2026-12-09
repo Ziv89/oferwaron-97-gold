@@ -86,6 +86,19 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // Android app push tokens - one doc per phone, id = the FCM token.
+    // Written by the app (PushNotifications.jsx); the pushLiveAlert Cloud
+    // Function sends new Live Alerts to them and removes dead ones.
+    match /users/{uid}/pushTokens/{token} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
+        && request.resource.data.token == token
+        && token.size() <= 4096
+        && request.resource.data.platform in ['android', 'ios']
+        && request.resource.data.updatedAt == request.time;
+    }
+
     // Entitlement record. Read-only to its owner; only admin/add-member.js
     // (Admin SDK, bypasses rules) may write it.
     match /subscriptions/{uid} {

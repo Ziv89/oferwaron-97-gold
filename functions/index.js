@@ -362,6 +362,72 @@ exports.tvAlertMessage = onRequest(
   }
 );
 
+/**
+ * New Live Alert -> push notification to the Android app.
+ *
+ * Sends every alert saved in tradingview/alerts/tvMessages to the phones in
+ * users/{uid}/pushTokens (saved by src/components/PushNotifications.jsx), for
+ * approved members only. Tokens Firebase reports as dead are deleted.
+ * Title = siteData/adminData.groupName (the Live Alerts chat title).
+ */
+const PUSH_BATCH = 500;
+const DEAD_TOKEN_CODES = new Set([
+  "messaging/registration-token-not-registered",
+  "messaging/invalid-registration-token",
+  "messaging/invalid-argument",
+]);
+
+exports.pushLiveAlert = onDocumentCreated("tradingview/alerts/tvMessages/{alertId}", async (event) => {
+  const message = String(event.data?.get("messagecontent") || "").trim();
+  if (!message) return;
+
+  const db = admin.firestore();
+  const tokenDocs = (await db.collectionGroup("pushTokens").get()).docs;
+  if (!tokenDocs.length) return;
+
+  // Approved members only (profiles without an approval field count as approved)
+  const uids = [...new Set(tokenDocs.map((d) => d.ref.parent.parent.id))];
+  const users = await db.getAll(...uids.map((uid) => db.collection("users").doc(uid)));
+  const approved = new Set(users
+    .filter((u) => u.exists && (u.get("approval") || "approved") === "approved")
+    .map((u) => u.id));
+  const targets = tokenDocs.filter((d) => approved.has(d.ref.parent.parent.id));
+  if (!targets.length) return;
+
+  const title = (await db.collection("siteData").doc("adminData").get()).get("groupName") || "97% Gold Live Alerts";
+  const writer = db.bulkWriter();
+  let sent = 0;
+  let removed = 0;
+
+  for (let i = 0; i < targets.length; i += PUSH_BATCH) {
+    const batch = targets.slice(i, i + PUSH_BATCH);
+    const result = await admin.messaging().sendEachForMulticast({
+      tokens: batch.map((d) => d.id),
+      notification: { title, body: message.slice(0, 500) },
+      data: { path: "/trading", alertId: event.params.alertId },
+      android: {
+        priority: "high",
+        notification: {
+          channelId: "live_alerts",
+          icon: "ic_stat_notify",
+          color: "#D4AF37",
+          sound: "default",
+        },
+      },
+    });
+    sent += result.successCount;
+    result.responses.forEach((r, j) => {
+      if (!r.success && DEAD_TOKEN_CODES.has(r.error?.code)) {
+        writer.delete(batch[j].ref);
+        removed++;
+      }
+    });
+  }
+
+  await writer.close();
+  logger.info(`pushLiveAlert: sent ${sent}/${targets.length}, removed ${removed} dead token(s)`);
+});
+
 
 
 exports.deleteDailyAlerts = onSchedule(

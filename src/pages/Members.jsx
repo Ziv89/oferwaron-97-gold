@@ -20,7 +20,11 @@ import { WhatsAppQrButton } from '../components/WhatsAppQr';
 import BitPaymentStep from '../components/BitPaymentStep';
 import { FaWhatsapp } from 'react-icons/fa';
 import { db } from '../services/firebase';
+import { isNativeApp } from '../utils/apiUrl';
 import '../styles/auth.css';
+
+// Android app: no payment screens (Google Play policy) - payment happens on the website
+const IN_APP = isNativeApp();
 
 // Registration status badge - hover / focus shows what the status means
 const APPROVAL_STATUS = {
@@ -186,10 +190,9 @@ export default function Members() {
               <>
                 <ApprovalStatus status="pending" />
                 <p className="strategy-principle-text">
-                  Thanks for registering! Your account is approved once your Bit
-                  payment is confirmed (see Pay with Bit below). Live Trading and
-                  the member areas then open up here automatically - no need to
-                  sign in again.
+                  {IN_APP
+                    ? 'Thanks for registering! Your account is waiting for approval. Live Trading and the member areas open up here automatically once it is approved - no need to sign in again.'
+                    : 'Thanks for registering! Your account is approved once your Bit payment is confirmed (see Pay with Bit below). Live Trading and the member areas then open up here automatically - no need to sign in again.'}
                 </p>
               </>
             )}
@@ -205,7 +208,7 @@ export default function Members() {
       )}
 
       {/* ---------- Bit payment (pending only) - approval follows it ---------- */}
-      {!isApproved && approval !== 'rejected' && <BitPaymentStep />}
+      {!isApproved && approval !== 'rejected' && !IN_APP && <BitPaymentStep />}
 
       {/* ---------- Subscription status ---------- */}
       {isApproved && (
@@ -309,7 +312,14 @@ export default function Members() {
         </section>
       )}
 
-      {/* ---------- Sign out ---------- */}
+      {/* ---------- Account deletion (required by Google Play) ---------- */}
+      <section className="strategy-section text-center">
+        <p className="member-hint">
+          <Link to="/privacy">Privacy Policy</Link>
+          {' · '}
+          <Link to="/delete-account">Delete my account</Link>
+        </p>
+      </section>
 
     </div>
   );

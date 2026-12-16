@@ -522,7 +522,7 @@ exports.rollTradingTiming = onSchedule(
  *   1. users/{uid} created as approval 'pending' (register form, or the first
  *      sign-in of an account made in the Console) -> "new registration"
  *      message with a Reject link only.
- *   2. The member pays with Bit and presses "I've paid" in My Account
+ *   2. The member pays with Bit and presses "Payment confirmed" in My Account
  *      (paymentStatus 'reported') -> "payment reported" message with
  *      Payment received - approve / Payment not found links.
  * Links go to reviewRegistration (below). You can still approve / reject in
@@ -703,7 +703,7 @@ exports.notifyNewRegistration = onDocumentCreated(
   }
 );
 
-// A pending member, or one whose plan ended (renewal), pressed "I've paid" in
+// A pending member, or one whose plan ended (renewal), pressed "Payment confirmed" in
 // My Account (paymentStatus -> 'reported'): ask the owner to check Bit and confirm.
 exports.notifyPaymentReported = onDocumentUpdated(
   { document: "users/{uid}", secrets: [WASSENGER_TOKEN, REVIEW_LINK_SECRET] },
@@ -718,8 +718,8 @@ exports.notifyPaymentReported = onDocumentUpdated(
 
     const text = [
       renewal ?
-        "🔄 Bit RENEWAL payment reported - please check your Bit app" :
-        "💳 Bit payment reported - please check your Bit app",
+        "🔄 Payment confirmed by member (RENEWAL) - check your Bit app before approving" :
+        "💳 Payment confirmed by member - check your Bit app before approving",
       `Member: ${user.displayName || "-"} (${user.email || "-"})`,
       `Phone: ${user.phone || "-"}`,
       `Name on Bit: ${user.paymentName || "-"}`,

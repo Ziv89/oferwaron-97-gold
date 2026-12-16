@@ -5,7 +5,7 @@
 // The plan starts only after the Bit payment:
 //   1. tap the Bit button -> phone: opens Bit directly;
 //      larger screens: scan code (scancodes/ofernewScancode1) + price
-//   2. pay in the Bit app, then "I've paid" -> users/{uid}.paymentStatus =
+//   2. pay in the Bit app, then "Payment confirmed" -> users/{uid}.paymentStatus =
 //      'reported' (+ name on the Bit account and an optional note)
 //   3. the owner gets a WhatsApp message (notifyPaymentReported Cloud
 //      Function), checks Bit and taps "Payment received - approve"
@@ -77,10 +77,10 @@ export default function BitPaymentStep() {
 
         {status === 'reported' ? (
           <p className="auth-notice">
-            Thanks! We got your payment report
-            {reportedAt ? ` (${reportedAt.toLocaleString()})` : ''} and are checking it in
-            Bit. Your full plan starts as soon as it's confirmed - this page
-            updates by itself.
+            Thanks! You confirmed your payment
+            {reportedAt ? ` (${reportedAt.toLocaleString()})` : ''} and we were notified.
+            You're not approved yet: we check the payment in Bit first. Your full plan
+            starts once we approve it - this page updates by itself.
           </p>
         ) : (
           <>
@@ -152,8 +152,12 @@ export default function BitPaymentStep() {
                 onClick={report}
                 disabled={busy || !paymentName.trim()}
               >
-                {busy ? 'Sending…' : "I've paid with Bit"}
+                {busy ? 'Sending…' : 'Payment confirmed'}
               </button>
+              <p className="member-hint text-center">
+                Press only after you paid. We get a message, check the payment in Bit and
+                then approve your membership - pressing the button doesn't approve it by itself.
+              </p>
             </div>
           </>
         )}

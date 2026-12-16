@@ -36,7 +36,7 @@ const APPROVAL_STATUS = {
   },
   expired: {
     label: 'Plan ended',
-    tooltip: 'Your full plan has ended. Renew it below to open Live Trading and the member areas again.',
+    tooltip: 'Your full plan has ended. Renew it above to open Live Trading and the member areas again.',
   },
   pending: {
     label: 'Pending',
@@ -178,6 +178,9 @@ export default function Members() {
 
       <EmailVerification />
 
+      {/* ---------- Full plan: first payment (pending) or renewal (plan ended) ---------- */}
+      {!isApproved && approval !== 'rejected' && <BitPaymentStep />}
+
       {/* ---------- Registration approval (not yet approved) ---------- */}
       {!isApproved && (
         <section className="strategy-section">
@@ -188,7 +191,7 @@ export default function Members() {
               <>
                 <ApprovalStatus status="expired" />
                 <p className="strategy-principle-text">
-                  Your full plan ended on {planLastDay(planEndsAt)}. Renew it below for
+                  Your full plan ended on {planLastDay(planEndsAt)}. Renew it above for
                   another {PLAN_BUSINESS_DAYS} business days - the member areas open again
                   once your payment is confirmed.
                 </p>
@@ -206,7 +209,7 @@ export default function Members() {
                 <ApprovalStatus status="pending" />
                 <p className="strategy-principle-text">
                   Thanks for registering! Your full plan starts once your Bit payment is
-                  confirmed (see Full Plan below). Live Trading and the member areas then
+                  confirmed (see Full Plan above). Live Trading and the member areas then
                   open up here automatically - no need to sign in again.
                 </p>
               </>
@@ -221,9 +224,6 @@ export default function Members() {
           </div>
         </section>
       )}
-
-      {/* ---------- Full plan: first payment (pending) or renewal (plan ended) ---------- */}
-      {!isApproved && approval !== 'rejected' && <BitPaymentStep />}
 
       {/* ---------- Subscription status ---------- */}
       {isApproved && (

@@ -9,9 +9,11 @@ import { Helmet } from 'react-helmet-async';
 // Change this once if you move to a custom domain (e.g. https://97gold.com)
 export const SITE_URL = 'https://www.oferwaron.com';
 const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.jpg`;
+// Browser tab text - the same on every page
+const TAB_TITLE = 'Ofer Waron';
 
 /**
- * @param {string} title        full <title>
+ * @param {string} title        page name for link previews (the browser tab always shows TAB_TITLE)
  * @param {string} description  meta description
  * @param {string} path         route path, e.g. "/pricing" (canonical + og:url)
  * @param {string} [image]      absolute og image url (defaults to /og-image.jpg)
@@ -32,7 +34,7 @@ export default function Seo({
 
   return (
     <Helmet>
-      <title>{title}</title>
+      <title>{TAB_TITLE}</title>
       {description && <meta name="description" content={description} />}
       <link rel="canonical" href={url} />
       {noindex && <meta name="robots" content="noindex, follow" />}

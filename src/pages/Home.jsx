@@ -89,7 +89,7 @@ function Home() {
   return (
     <div className="strategy-page">
       <Seo
-        title="97% Gold — Ofer Waron"
+        title="Ofer Waron"
         description="Gold (XAUUSD) trading signals with proven live results. Real-time WhatsApp alerts with clear entry, exit and stop-loss levels."
         path="/"
         ogType="website"

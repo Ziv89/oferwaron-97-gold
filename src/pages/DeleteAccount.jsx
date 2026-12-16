@@ -58,7 +58,7 @@ export default function DeleteAccount() {
   return (
     <div className="strategy-page">
       <Seo
-        title="Delete Account — 97% Gold"
+        title="Delete Account"
         description="Delete your 97% Gold account and personal data."
         path="/delete-account"
       />

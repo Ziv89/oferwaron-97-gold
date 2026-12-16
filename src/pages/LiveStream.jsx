@@ -268,7 +268,7 @@ export default function LiveStream({ autoSelectLive = false, pagePath = '/live',
   return (
     <div className="strategy-page live-page">
       <Seo
-        title={`${pageTitle} — 97% Gold`}
+        title={pageTitle}
         description="Watch live TradingView strategy sessions. Members can sign in to access available session replays."
         path={pagePath}
         noindex

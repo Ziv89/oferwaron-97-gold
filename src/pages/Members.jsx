@@ -157,7 +157,7 @@ export default function Members() {
   return (
     <div className="strategy-page">
       <Seo
-        title="Member Area — 97% Gold"
+        title="Member Area"
         description="Your 97% Gold membership dashboard."
         path="/members"
         noindex

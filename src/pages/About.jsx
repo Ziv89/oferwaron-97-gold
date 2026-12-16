@@ -32,7 +32,7 @@ function About() {
   return (
     <div className="strategy-page">
       <Seo
-        title="About — 97% Gold"
+        title="About"
         description="Meet Ofer Waron, the trader behind 97% Gold's XAUUSD signals, and the values driving the strategy."
         path="/about"
       />

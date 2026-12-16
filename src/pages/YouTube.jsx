@@ -115,7 +115,7 @@ function YouTube() {
     return (
       <div className="page youtube-page">
         <Seo
-          title="YouTube Videos — 97% Gold"
+          title="YouTube Videos"
           description="Watch trading insights, market analysis and tutorials from 97% Gold on YouTube."
           path="/youtube"
         />
@@ -129,7 +129,7 @@ function YouTube() {
     return (
       <div className="page youtube-page">
         <Seo
-          title="YouTube Videos — 97% Gold"
+          title="YouTube Videos"
           description="Watch trading insights, market analysis and tutorials from 97% Gold on YouTube."
           path="/youtube"
         />
@@ -141,7 +141,7 @@ function YouTube() {
   return (
     <div className="page youtube-page">
       <Seo
-        title="YouTube Videos — 97% Gold"
+        title="YouTube Videos"
         description="Watch trading insights, market analysis and tutorials from 97% Gold on YouTube."
         path="/youtube"
       />

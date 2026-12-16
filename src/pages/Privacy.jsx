@@ -32,7 +32,7 @@ export default function Privacy() {
   return (
     <div className="strategy-page">
       <Seo
-        title="Privacy Policy — 97% Gold"
+        title="Privacy Policy"
         description="How 97% Gold collects, uses and protects your personal information on the website and the Android app."
         path="/privacy"
       />

@@ -161,7 +161,7 @@ function Contact() {
     return (
       <div className="strategy-page">
         <Seo
-          title="Contact — 97% Gold"
+          title="Contact"
           description="Get in touch with 97% Gold via WhatsApp or email for questions about XAUUSD trading signals."
           path="/contact"
         />
@@ -243,7 +243,7 @@ function Contact() {
   return (
     <div className="strategy-page">
       <Seo
-        title="Contact — 97% Gold"
+        title="Contact"
         description="Get in touch with 97% Gold via WhatsApp or email for questions about XAUUSD trading signals."
         path="/contact"
       />

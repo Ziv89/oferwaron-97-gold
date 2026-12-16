@@ -35,7 +35,7 @@ function Pricing() {
     return (
       <div className="strategy-page">
         <Seo
-          title="Pricing — 97% Gold XAUUSD Signals"
+          title="Pricing"
           description="View 97% Gold's subscription plans for real-time XAUUSD trading signals, WhatsApp alerts, and risk management guidance."
           path="/pricing"
         />
@@ -49,7 +49,7 @@ function Pricing() {
   return (
     <div className="strategy-page">
       <Seo
-        title="Pricing — 97% Gold XAUUSD Signals"
+        title="Pricing"
         description="View 97% Gold's subscription plans for real-time XAUUSD trading signals, WhatsApp alerts, and risk management guidance."
         path="/pricing"
       />

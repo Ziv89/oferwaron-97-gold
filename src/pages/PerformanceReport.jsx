@@ -68,7 +68,7 @@ function PerformanceReport() {
   return (
     <div className="page youtube-page">
       <Seo
-        title="Performance Report — 97% Gold"
+        title="Performance Report"
         description="Detailed performance reports of the 97% Gold XAUUSD trading strategy."
         path="/performance"
       />

@@ -174,7 +174,7 @@ export default function Login() {
   return (
     <div className="strategy-page">
       <Seo
-        title="Member Sign In — 97% Gold"
+        title="Member Sign In"
         description="Sign in to your 97% Gold member account to access live XAUUSD signals and private indicator access."
         path="/login"
         noindex

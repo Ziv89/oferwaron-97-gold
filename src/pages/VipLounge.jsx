@@ -63,7 +63,7 @@ export default function VipLounge() {
   return (
     <div className="strategy-page">
       <Seo
-        title="WhatsApp Group — 97% Gold"
+        title="WhatsApp Group"
         description="Member-only content  for 97% Gold members."
         path="/vip"
         noindex

@@ -57,7 +57,7 @@ function Strategy() {
   return (
     <div className="strategy-page">
       <Seo
-        title="Trading Strategy — 97% Gold XAUUSD Signals"
+        title="Trading Strategy"
         description="Discover the proprietary 14-indicator, AI-powered strategy behind 97% Gold's XAUUSD signals — entry rules, risk management and historical performance."
         path="/strategy"
       />

@@ -42,7 +42,7 @@ export default function Core() {
   return (
     <div className="strategy-page">
       <Seo
-        title="Core Chart — 97% Gold"
+        title="Core Chart"
         description="Live XAUUSD chart and the latest 97% Gold strategy snapshot for active members."
         path="/core"
         noindex

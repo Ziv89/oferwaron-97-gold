@@ -1,0 +1,2 @@
+"use strict";(self.webpackChunkoferwaron_97_gold=self.webpackChunkoferwaron_97_gold||[]).push([[629],{629(o,s,e){e.d(s,{PushNotifications:()=>i});const i=(0,e(403).F3)("PushNotifications",{})}}]);
+//# sourceMappingURL=629.6941db97.chunk.js.map

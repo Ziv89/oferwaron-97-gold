@@ -1,0 +1,2 @@
+"use strict";(self.webpackChunkoferwaron_97_gold=self.webpackChunkoferwaron_97_gold||[]).push([[205],{205(e,n,p){p.d(n,{App:()=>o});const o=(0,p(403).F3)("App",{web:()=>p.e(551).then(p.bind(p,551)).then(e=>new e.AppWeb)})}}]);
+//# sourceMappingURL=205.a2266965.chunk.js.map

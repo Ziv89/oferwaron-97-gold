@@ -1,0 +1,2 @@
+"use strict";(self.webpackChunkoferwaron_97_gold=self.webpackChunkoferwaron_97_gold||[]).push([[209],{209(e,n,h){h.d(n,{Share:()=>r});const r=(0,h(403).F3)("Share",{web:()=>h.e(851).then(h.bind(h,851)).then(e=>new e.ShareWeb)})}}]);
+//# sourceMappingURL=209.c4409169.chunk.js.map

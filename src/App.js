@@ -598,10 +598,7 @@ const ScancodeFooterLink = ({ scan, label, Icon }) => {
 const Footer = () => {
   const { user, isApproved } = useAuth();
   const approvedMember = Boolean(user && isApproved);
-  const { stats } = useTradingStats();
-  const { performance } = usePerformanceHistory();
   const { contact } = useOwnerDetails();
-  const { config } = useSiteConfig();
 
   return (
     <footer className="footer">
@@ -609,10 +606,8 @@ const Footer = () => {
         <div className="footer-section">
           <div className="footer-logo">
             <img src={SantaLogo} className="footer-logo-image" alt="97% Gold Logo" loading="lazy" />
-            <h3 className="footer-brand-title">{config.siteName}</h3>
+            <h3 className="footer-brand-title">Ofer Waron</h3>
           </div>
-          <p className="footer-tagline">{stats.tagline || config.tagline}</p>
-          <p className="footer-since">Trading since {performance.experienceSince}</p>
         </div>
 
         <div className="footer-section">

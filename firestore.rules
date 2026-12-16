@@ -4,9 +4,16 @@ service cloud.firestore {
 
     // Owner approved this account's registration. Profiles from before
     // self-registration have no approval field and count as approved.
+    // Members on the full plan also need it to be live (planExpiresAt is
+    // written only by Cloud Functions / admin; missing = no end date).
+    function planEnded(user) {
+      return user.get('planExpiresAt', null) != null && user.planExpiresAt <= request.time;
+    }
+    function isApprovedUser(user) {
+      return user.get('approval', 'approved') == 'approved' && !planEnded(user);
+    }
     function isApproved(uid) {
-      return get(/databases/$(database)/documents/users/$(uid)).data
-        .get('approval', 'approved') == 'approved';
+      return isApprovedUser(get(/databases/$(database)/documents/users/$(uid)).data);
     }
 
     // Public marketing data: read-only to the web app, no client writes.
@@ -33,7 +40,7 @@ service cloud.firestore {
     // (ensureProfile) always as approval 'pending', and updated for
     // lastSeenAt / TradingView username requests / the one-device-at-a-time
     // session id (siteData/adminData.singleSession) / the Bit payment report
-    // only. A pending member may set paymentStatus to 'reported' (once, until
+    // only. A pending member, or one whose plan ended (renewal), may set paymentStatus to 'reported' (once, until
     // the owner answers) - only the owner's link can set 'confirmed'. 'approval' is changed
     // by the owner only (Firebase Console or admin/add-member.js).
     match /users/{uid} {
@@ -62,7 +69,8 @@ service cloud.firestore {
                 && request.resource.data.sessionId.size() <= 64))
         && (!request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(['paymentStatus', 'paymentReportedAt', 'paymentName', 'paymentNote'])
-            || (resource.data.get('approval', 'approved') == 'pending'
+            || ((resource.data.get('approval', 'approved') == 'pending'
+                  || (resource.data.get('approval', 'approved') == 'approved' && planEnded(resource.data)))
                 && resource.data.get('paymentStatus', 'unpaid') != 'reported'
                 && request.resource.data.paymentStatus == 'reported'
                 && request.resource.data.paymentReportedAt == request.time

@@ -4,6 +4,7 @@
 // Clicking the QR opens it enlarged in a fullscreen overlay so it is easier to scan
 // ============================================
 import React, { useState, useEffect, useCallback } from 'react';
+import { useBackClose } from '../utils/nativeApp';
 import { createPortal } from 'react-dom';
 import { useScancodeImage } from '../services/scancodeImages';
 import { LoadingImage } from './LoadingMedia';
@@ -19,6 +20,8 @@ const WHATSAPP_ALT = 'Scan to chat with Ofer on WhatsApp';
 // `link` / `linkLabel` = optional button under the code that opens the account directly
 // (the address itself comes from Firebase and is never shown as text)
 export const ScancodeLightbox = ({ src, onClose, alt = WHATSAPP_ALT, caption = '', missing = false, link = '', linkLabel = 'Open link' }) => {
+  // Android app: the Back button closes it
+  useBackClose(true, onClose);
   useEffect(() => {
     const handleKey = (e) => {
       if (e.key === 'Escape') onClose();

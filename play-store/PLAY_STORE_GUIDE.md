@@ -203,8 +203,13 @@ your test → once approved: **Production → Create new release** → upload th
 
 ## 7. Policy notes
 
-- **Payments:** the app has no pricing page, no Bit payment step and no "View Pricing"
-  buttons (hidden when `isNativeApp()`). Don't add payment links or prices to the app or
-  to the store listing – Google requires Play Billing for selling digital access in apps.
+- **Payments:** since version 1.3 the app shows the full plan (price, 24 business days) and
+  a Bit payment button in My Account. **Google requires Play Billing for selling digital
+  access in apps, so this can get the app rejected or removed.** To hide it again, show
+  `<BitPaymentStep />` in `src/pages/Members.jsx` only when `!isNativeApp()`.
+  The Pricing page and "View Pricing" buttons are still hidden in the app.
+  In the content rating, answer **Yes** to "allow users to purchase digital goods".
 - **Risk warning:** keep it in the full description and in the app (Strategy → Disclaimer).
 - **Reviewer account:** keep it approved and its membership active, or the review fails.
+  A new reviewer account gets the 24 business day plan when approved – after that it locks.
+  Extend it with `node admin/add-member.js <email> 365`.

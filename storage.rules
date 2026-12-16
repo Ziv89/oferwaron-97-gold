@@ -23,10 +23,14 @@ service firebase.storage {
     // Signed in and approved by the owner (users/{uid}.approval in Firestore,
     // same rule as isApproved in firestore.rules). Cross-service read: the
     // first deploy asks to grant Storage access to Firestore - accept it.
+    // planExpiresAt = end of the full plan (missing = no end date).
+    function isLiveMember(user) {
+      return user.get('approval', 'approved') == 'approved'
+        && (user.get('planExpiresAt', null) == null || user.planExpiresAt > request.time);
+    }
     function isApprovedMember() {
       return request.auth != null
-        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data
-             .get('approval', 'approved') == 'approved';
+        && isLiveMember(firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data);
     }
 
     // public read only for scan code images (ofernewScancode.jpg, ofernewScancode1.jpg, ...)

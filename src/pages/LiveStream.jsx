@@ -5,8 +5,15 @@ import CoinLoader from '../components/CoinLoader';
 import { LoadingFrame } from '../components/LoadingMedia';
 import { useAuth } from '../contexts/AuthContext';
 import { db } from '../services/firebase';
-import { apiUrl } from '../utils/apiUrl';
+import { apiUrl, isNativeApp } from '../utils/apiUrl';
+import { useBackClose } from '../utils/nativeApp';
 import '../styles/live-stream.css';
+
+// Android app: the browser Fullscreen API gets stuck in the app's WebView (the
+// Exit button is hidden and Back can't leave it), so the app uses an in-page
+// full screen instead - the player covers the screen, with its own close
+// button, and the Back button closes it too
+const IN_APP = isNativeApp();
 
 // How often to re-check while the page is open - Live / Offline switches by itself
 const STATUS_POLL_MS = 10 * 1000;
@@ -31,7 +38,9 @@ export default function LiveStream({ autoSelectLive = false, pagePath = '/live',
   const [embedUrl, setEmbedUrl] = useState('');
   const [playerLoading, setPlayerLoading] = useState(false);
   const [playerError, setPlayerError] = useState('');
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [browserFullscreen, setBrowserFullscreen] = useState(false);
+  const [appFullscreen, setAppFullscreen] = useState(false);
+  const isFullscreen = IN_APP ? appFullscreen : browserFullscreen;
   const userPicked = useRef(false);
   const playerRef = useRef(null);
   const [schedule, setSchedule] = useState([]);
@@ -181,6 +190,10 @@ export default function LiveStream({ autoSelectLive = false, pagePath = '/live',
   };
 
   const toggleFullscreen = () => {
+    if (IN_APP) {
+      setAppFullscreen((on) => !on);
+      return;
+    }
     const node = playerRef.current;
     if (!node) return;
 
@@ -202,7 +215,7 @@ export default function LiveStream({ autoSelectLive = false, pagePath = '/live',
 
   useEffect(() => {
     const handleFullscreenChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
+      setBrowserFullscreen(Boolean(document.fullscreenElement || document.webkitFullscreenElement));
     };
 
     document.addEventListener('fullscreenchange', handleFullscreenChange);
@@ -213,6 +226,21 @@ export default function LiveStream({ autoSelectLive = false, pagePath = '/live',
       document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
     };
   }, []);
+
+  // App full screen: Back closes it, the page behind doesn't scroll, and it
+  // closes when the player does
+  useBackClose(appFullscreen, () => setAppFullscreen(false));
+  useEffect(() => {
+    if (!appFullscreen) return undefined;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [appFullscreen]);
+  useEffect(() => {
+    if (!selected) setAppFullscreen(false);
+  }, [selected]);
 
   const selectedReplay = replays.find((replay) => replay.uid === selected);
   const playerTitle = selected === 'live'
@@ -294,7 +322,22 @@ export default function LiveStream({ autoSelectLive = false, pagePath = '/live',
               )}
             </div>
           </div>
-          <div ref={playerRef} className="live-player-frame">
+          <div
+            ref={playerRef}
+            className={`live-player-frame${appFullscreen ? ' live-player-frame--app-fullscreen' : ''}`}
+          >
+            {/* Inside the player, so it stays visible in full screen */}
+            {isFullscreen && (
+              <button
+                type="button"
+                className="live-player-exit"
+                onClick={toggleFullscreen}
+                aria-label="Exit full screen"
+                title="Exit full screen"
+              >
+                ✕
+              </button>
+            )}
             {playerLoading && <CoinLoader label="Authorizing secure playback…" />}
             {playerError && (
               <div className="live-player-message live-frame-error" role="alert">
@@ -307,7 +350,8 @@ export default function LiveStream({ autoSelectLive = false, pagePath = '/live',
                 src={embedUrl}
                 title={playerTitle}
                 allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
-                allowFullScreen
+                // The player's own full-screen button gets stuck in the app - use ours there
+                allowFullScreen={!IN_APP}
               />
             )}
           </div>

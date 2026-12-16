@@ -9,8 +9,13 @@ import { useOwnerDetails } from '../App';
 // Phones (portrait, and landscape where the height is small)
 const SMALL_SCREEN_QUERY = '(max-width: 768px), (pointer: coarse) and (max-height: 500px)';
 
+// The Android app counts as a phone in any orientation - a QR code to scan is
+// no use on the device that shows it, so links open directly there
+const inNativeApp = () => typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.());
+
 const matchesSmallScreen = () =>
-  typeof window !== 'undefined' && !!window.matchMedia?.(SMALL_SCREEN_QUERY).matches;
+  inNativeApp() ||
+  (typeof window !== 'undefined' && !!window.matchMedia?.(SMALL_SCREEN_QUERY).matches);
 
 // True on smartphone-size screens - updates when the screen is resized / rotated
 export const useIsSmallScreen = () => {
@@ -19,7 +24,7 @@ export const useIsSmallScreen = () => {
   useEffect(() => {
     if (!window.matchMedia) return undefined;
     const media = window.matchMedia(SMALL_SCREEN_QUERY);
-    const update = () => setIsSmall(media.matches);
+    const update = () => setIsSmall(inNativeApp() || media.matches);
     update();
     media.addEventListener?.('change', update);
     return () => media.removeEventListener?.('change', update);

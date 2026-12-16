@@ -47,14 +47,17 @@ async function requireSignedInUser(req) {
 // (profiles from before self-registration have no approval field = approved)
 async function isApprovedUser(uid) {
   const snap = await getFirestore(adminApp()).collection('users').doc(uid).get();
-  return snap.exists && (snap.get('approval') || 'approved') === 'approved';
+  if (!snap.exists || (snap.get('approval') || 'approved') !== 'approved') return false;
+  // End of the full plan (missing = no end date)
+  const planExpiresAt = snap.get('planExpiresAt');
+  return !planExpiresAt || planExpiresAt.toMillis() > Date.now();
 }
 
 // Signed in AND approved - the server-side gate for member-only content
 async function requireApprovedMember(req) {
   const decoded = await requireSignedInUser(req);
   if (!(await isApprovedUser(decoded.uid))) {
-    throw new HttpError(403, 'Your account is waiting for approval.');
+    throw new HttpError(403, 'Your membership is not active. See My Account.');
   }
   return decoded;
 }

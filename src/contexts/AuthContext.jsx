@@ -16,7 +16,9 @@
 //   subscription    subscriptions/{uid} document
 //   isActive        true when the subscription is live
 //   approval        'pending' | 'approved' | 'rejected' (null when signed out)
-//   isApproved      true when the owner approved this account
+//   isApproved      true when the owner approved this account and its full
+//                   plan (users/{uid}.planExpiresAt, if any) hasn't ended
+//   isPlanExpired   true when the plan ended - My Account offers a renewal
 //   loading         true until BOTH auth and the subscription resolve
 //
 // IMPORTANT: isActive is a UI convenience only. The real gate is the
@@ -349,6 +351,23 @@ export const AuthProvider = ({ children }) => {
     }
   }, [singleSession, user, profile]);
 
+  // ---- full plan end -------------------------------------------
+  // Locks the member areas the moment the plan ends, even with the page
+  // left open. Missing planExpiresAt = member from before the plan, no end.
+  // Checked every minute: one long timer would be off after the phone sleeps
+  // (and browsers can't time more than ~24 days).
+  const planEndsAt = profile?.planExpiresAt?.toMillis?.() ?? null;
+  const [, setPlanTick] = useState(false);
+  const planEnded = planEndsAt !== null && planEndsAt <= Date.now();
+
+  useEffect(() => {
+    if (planEndsAt === null) return undefined;
+    const check = () => setPlanTick(planEndsAt <= Date.now());
+    check();
+    const timer = setInterval(check, 60000);
+    return () => clearInterval(timer);
+  }, [planEndsAt]);
+
   // ---- derived -------------------------------------------------
 
   const expiresAt = subscription?.expiresAt?.toDate
@@ -364,7 +383,7 @@ export const AuthProvider = ({ children }) => {
   // Profiles created before registration existed have no approval field -
   // those were owner-provisioned members, so they count as approved.
   const approval = profile ? profile.approval || 'approved' : null;
-  const isApproved = approval === 'approved';
+  const isApproved = approval === 'approved' && !planEnded;
 
   const value = {
     user,
@@ -374,6 +393,7 @@ export const AuthProvider = ({ children }) => {
     isActive,
     approval,
     isApproved,
+    isPlanExpired: approval === 'approved' && planEnded,
     loading: !authResolved || !dataResolved || !profileResolved,
     login,
     register,

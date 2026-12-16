@@ -6,6 +6,7 @@
 // image fullscreen with prev/next navigation.
 // ============================================
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useBackClose } from '../utils/nativeApp';
 import { LoadingImage } from './LoadingMedia';
 
 // Horizontal finger travel (px) that counts as a swipe rather than a tap
@@ -142,6 +143,9 @@ export const Lightbox = ({ images, index, onClose, onChange, itemName }) => {
     () => onChange((index + 1) % images.length),
     [index, images.length, onChange]
   );
+
+  // Android app: the Back button closes the viewer
+  useBackClose(isOpen, onClose);
 
   useEffect(() => {
     if (!isOpen) return undefined;

@@ -3,6 +3,7 @@
 //
 // States:
 //   registration pending / rejected -> show the approval status only
+//   full plan ended -> everything locked, renew with Bit
 //   no active subscription -> show how to subscribe
 //   active subscription    -> show status + TradingView access request
 //
@@ -20,11 +21,8 @@ import { WhatsAppQrButton } from '../components/WhatsAppQr';
 import BitPaymentStep from '../components/BitPaymentStep';
 import { FaWhatsapp } from 'react-icons/fa';
 import { db } from '../services/firebase';
-import { isNativeApp } from '../utils/apiUrl';
+import { PLAN_BUSINESS_DAYS, businessDaysLeft, planLastDay } from '../utils/membershipPlan';
 import '../styles/auth.css';
-
-// Android app: no payment screens (Google Play policy) - payment happens on the website
-const IN_APP = isNativeApp();
 
 // Registration status badge - hover / focus shows what the status means
 const APPROVAL_STATUS = {
@@ -35,6 +33,10 @@ const APPROVAL_STATUS = {
   rejected: {
     label: 'Rejected',
     tooltip: 'Your registration was not approved. If you think this is a mistake, message us on WhatsApp.',
+  },
+  expired: {
+    label: 'Plan ended',
+    tooltip: 'Your full plan has ended. Renew it below to open Live Trading and the member areas again.',
   },
   pending: {
     label: 'Pending',
@@ -47,7 +49,7 @@ function ApprovalStatus({ status }) {
   const tooltipId = `approval-tooltip-${status}`;
   return (
     <span
-      className={`member-status member-status-${status in APPROVAL_STATUS ? status : 'pending'} member-status-tip`}
+      className={`member-status member-status-${status === 'expired' ? 'rejected' : status in APPROVAL_STATUS ? status : 'pending'} member-status-tip`}
       tabIndex={0}
       aria-describedby={tooltipId}
     >
@@ -112,7 +114,7 @@ function EmailVerification() {
 }
 
 export default function Members() {
-  const { user, profile, subscription, expiresAt, isActive, approval, isApproved } = useAuth();
+  const { user, profile, subscription, expiresAt, isActive, approval, isApproved, isPlanExpired } = useAuth();
 
   const [tvUsername, setTvUsername] = useState('');
   const [saving, setSaving] = useState(false);
@@ -122,6 +124,10 @@ export default function Members() {
   useEffect(() => {
     if (profile?.tvUsername) setTvUsername(profile.tvUsername);
   }, [profile?.tvUsername]);
+
+  // Full plan (paid with Bit) - counted in business days, unlike other subscriptions
+  const planEndsAt = profile?.planExpiresAt?.toDate?.() || null;
+  const planDaysLeft = planEndsAt ? businessDaysLeft(planEndsAt) : 0;
 
   const daysLeft = expiresAt
     ? Math.max(0, Math.ceil((expiresAt - new Date()) / 86400000))
@@ -176,9 +182,18 @@ export default function Members() {
       {!isApproved && (
         <section className="strategy-section">
           <div className="strategy-principle-card">
-            <h2 className="strategy-card-title">Registration Status</h2>
+            <h2 className="strategy-card-title">{isPlanExpired ? 'Membership Status' : 'Registration Status'}</h2>
 
-            {approval === 'rejected' ? (
+            {isPlanExpired ? (
+              <>
+                <ApprovalStatus status="expired" />
+                <p className="strategy-principle-text">
+                  Your full plan ended on {planLastDay(planEndsAt)}. Renew it below for
+                  another {PLAN_BUSINESS_DAYS} business days - the member areas open again
+                  once your payment is confirmed.
+                </p>
+              </>
+            ) : approval === 'rejected' ? (
               <>
                 <ApprovalStatus status="rejected" />
                 <p className="strategy-principle-text">
@@ -190,9 +205,9 @@ export default function Members() {
               <>
                 <ApprovalStatus status="pending" />
                 <p className="strategy-principle-text">
-                  {IN_APP
-                    ? 'Thanks for registering! Your account is waiting for approval. Live Trading and the member areas open up here automatically once it is approved - no need to sign in again.'
-                    : 'Thanks for registering! Your account is approved once your Bit payment is confirmed (see Pay with Bit below). Live Trading and the member areas then open up here automatically - no need to sign in again.'}
+                  Thanks for registering! Your full plan starts once your Bit payment is
+                  confirmed (see Full Plan below). Live Trading and the member areas then
+                  open up here automatically - no need to sign in again.
                 </p>
               </>
             )}
@@ -207,8 +222,8 @@ export default function Members() {
         </section>
       )}
 
-      {/* ---------- Bit payment (pending only) - approval follows it ---------- */}
-      {!isApproved && approval !== 'rejected' && !IN_APP && <BitPaymentStep />}
+      {/* ---------- Full plan: first payment (pending) or renewal (plan ended) ---------- */}
+      {!isApproved && approval !== 'rejected' && <BitPaymentStep />}
 
       {/* ---------- Subscription status ---------- */}
       {isApproved && (
@@ -220,13 +235,24 @@ export default function Members() {
             <>
               <div className="member-status member-status-active">
                 <span className="member-status-dot" />
-                {subscription.status === 'trial' ? 'Free Trial' : 'Active'}
+                {planEndsAt ? 'Full Plan' : subscription.status === 'trial' ? 'Free Trial' : 'Active'}
               </div>
               <p className="strategy-principle-text">
-                {daysLeft === 0
-                  ? 'Your access expires today.'
-                  : `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} remaining.`}
-                {expiresAt && ` Renews or expires on ${expiresAt.toLocaleDateString()}.`}
+                {planEndsAt ? (
+                  <>
+                    {planDaysLeft === 0
+                      ? 'No more business days left after today.'
+                      : `${planDaysLeft} business ${planDaysLeft === 1 ? 'day' : 'days'} left after today.`}
+                    {` Last day of access: ${planLastDay(planEndsAt)}.`}
+                  </>
+                ) : (
+                  <>
+                    {daysLeft === 0
+                      ? 'Your access expires today.'
+                      : `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} remaining.`}
+                    {expiresAt && ` Renews or expires on ${expiresAt.toLocaleDateString()}.`}
+                  </>
+                )}
               </p>
               <div className="strategy-btn-group" style={{ marginTop: '1.5rem' }}>
                 <Link to="/core" className="strategy-btn strategy-btn-primary">

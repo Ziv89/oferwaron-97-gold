@@ -405,3 +405,46 @@
   border-radius: clamp(8px, 2vw, 10px);
   overflow: hidden;
 }
+
+/* Android app full screen (see LiveStream.jsx) - the player covers the whole screen */
+.live-player-section .live-player-frame.live-player-frame--app-fullscreen,
+.live-player-frame.live-player-frame--app-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #000;
+}
+
+/* Exit button inside the player - shown in full screen (app and browser) */
+.live-player-exit {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  right: calc(env(safe-area-inset-right, 0px) + 12px);
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(255, 215, 0, 0.7);
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.live-player-exit:hover,
+.live-player-exit:focus-visible {
+  background: rgba(0, 0, 0, 0.8);
+  outline: none;
+}

@@ -15,7 +15,7 @@
  *   node admin/add-member.js --list
  *   node admin/add-member.js --pending      (TradingView access requests)
  *   node admin/add-member.js --registrations   (sign-ups waiting for approval)
- *   node admin/add-member.js --approve a@b.com
+ *   node admin/add-member.js --approve a@b.com   (starts the 24 business day full plan)
  *   node admin/add-member.js --reject a@b.com
  *   node admin/add-member.js --revoke a@b.com
  *   node admin/add-member.js --reset-password a@b.com
@@ -134,9 +134,17 @@ async function addMember(email, days, displayName) {
     { merge: true }
   );
 
-  // Adding a member also approves their registration
-  await db.collection('users').doc(user.uid).set(
-    { email, approval: 'approved', approvedAt: Timestamp.now() },
+  // Adding a member also approves their registration. Someone on the paid
+  // full plan is locked out by planExpiresAt, so extend that too.
+  const userRef = db.collection('users').doc(user.uid);
+  const onPlan = Boolean((await userRef.get()).get('planExpiresAt'));
+  await userRef.set(
+    {
+      email,
+      approval: 'approved',
+      approvedAt: Timestamp.now(),
+      ...(onPlan && { planExpiresAt: Timestamp.fromDate(expiresAt), paymentStatus: 'confirmed', paymentConfirmedAt: Timestamp.now() }),
+    },
     { merge: true }
   );
 

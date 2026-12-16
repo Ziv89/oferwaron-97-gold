@@ -7,6 +7,7 @@
 // Approved members only - /trading is behind ProtectedRoute requireApproved.
 // ============================================
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { useBackClose } from '../utils/nativeApp';
 import {
   FaVolumeUp, FaVolumeMute, FaBell, FaBellSlash, FaSun, FaMoon, FaExpand, FaCompress, FaClock, FaChevronDown, FaBan, FaUsers,
 } from 'react-icons/fa';
@@ -427,6 +428,9 @@ export default function LiveAlertsFeed() {
     atBottomRef.current = true;
     setFullscreen((f) => !f);
   }, []);
+
+  // Android app: the Back button leaves full screen
+  useBackClose(fullscreen, toggleFullscreen);
 
   // Esc leaves full screen; the page behind doesn't scroll meanwhile
   useEffect(() => {

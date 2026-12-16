@@ -37,3 +37,6 @@ admin/serviceAccount*.json
 
 .vercel
 .env*
+
+# APKs built for sharing
+play-store/apk/

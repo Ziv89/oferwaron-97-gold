@@ -55,7 +55,7 @@ export default function Privacy() {
       <Section title="Information we collect">
         <ul className="legal-list">
           <li><strong>Account details</strong> you enter when you register: full name, email address, phone number, date of birth and a password. Your password is handled by Google Firebase Authentication - we never see it.</li>
-          <li><strong>Membership details</strong>: whether your registration is pending, approved or rejected, your membership status and expiry date, whether your email address is verified, and the payment report you send (the name on the payment and an optional note).</li>
+          <li><strong>Membership details</strong>: whether your registration is pending, approved or rejected, your plan's status, start and end dates, whether your email address is verified, and the payment report you send (the name on the payment and an optional note).</li>
           <li><strong>TradingView username</strong>, if you ask for access to the private indicator.</li>
           <li><strong>Technical data</strong>: when you last used the service, and a random session ID used to keep your account signed in on one device at a time.</li>
           <li><strong>Push notification token</strong> (Android app only): a random ID for your phone, so we can send you Live Alert notifications. You can turn notifications off at any time in your phone's settings.</li>

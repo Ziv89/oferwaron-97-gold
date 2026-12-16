@@ -2,13 +2,16 @@
 // Login.jsx - member sign in, registration and password reset
 //
 // Registering creates the account right away and signs the person in,
-// but it starts as 'pending': they only see My Account until the owner
-// approves them (see AuthContext).
+// but it starts as 'pending': they only see My Account until they pay for the
+// full plan with Bit and the owner confirms it (see BitPaymentStep).
 // ============================================
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Seo from '../components/Seo';
 import { useAuth, takeSignedOutElsewhere } from '../contexts/AuthContext';
+import { useOwnerDetails } from '../App';
+import { formatIls } from '../components/BitPay';
+import { PLAN_BUSINESS_DAYS } from '../utils/membershipPlan';
 import '../styles/auth.css';
 
 // "+972 50-123 4567" -> "+972501234567"; '' if it isn't 7-15 digits
@@ -73,6 +76,8 @@ export default function Login() {
   );
 
   const { login, register, resetPassword } = useAuth();
+  const { contact } = useOwnerDetails();
+  const planPrice = contact?.bitPrice ? ` (${formatIls(contact.bitPrice)})` : '';
   const navigate = useNavigate();
   // Back to the members-only page that sent them here, otherwise the Home page
   const from = location.state?.from || '/';
@@ -110,8 +115,8 @@ export default function Login() {
         navigate(from, { replace: true });
       } else if (mode === 'register') {
         await register({ name, phone: normalizePhone(phone), dateOfBirth, email, password });
-        // New accounts wait for approval (Pricing is members-only) - My Account
-        // shows the approval status and a WhatsApp button to reach Ofer
+        // New accounts go to My Account - it shows the full plan and the Bit
+        // payment, and the status until the payment is confirmed
         navigate('/members', { replace: true });
       } else {
         await resetPassword(email);
@@ -158,7 +163,7 @@ export default function Login() {
   const title = { login: 'Member Sign In', register: 'Register', reset: 'Reset Password' }[mode];
   const subtitle = {
     login: 'Sign in to your member account.',
-    register: 'Create your account. Member areas open once we approve your registration.',
+    register: `Create your account, then pay for the full plan with Bit${planPrice}: ${PLAN_BUSINESS_DAYS} business days of access to all member areas.`,
     reset: 'Enter your email and we will send you a reset link.',
   }[mode];
 
@@ -280,8 +285,8 @@ export default function Login() {
             <div className="auth-request-box">
               <p className="auth-request-title">Don't have an account yet?</p>
               <p className="auth-request-text">
-                Register in a minute. Once we approve your registration you get
-                access to Live Trading and the member areas.
+                Register in a minute, then pay for the full plan with Bit{planPrice}.
+                You get {PLAN_BUSINESS_DAYS} business days of Live Trading and all member areas.
               </p>
               <div className="strategy-btn-group">
                 <button

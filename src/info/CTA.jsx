@@ -5,6 +5,8 @@ import { useSelfImage } from "../services/selfImages";
 import { LoadingImage } from "../components/LoadingMedia";
 import { usePerformanceHistory } from "../App";
 import { useDocumentUrl, downloadDocument } from "../services/documents";
+import { isNativeApp } from "../utils/apiUrl";
+import { openPdfInApp } from "../utils/nativeApp";
 
 const CTA = () => {
   const { loading: perfLoading } = usePerformanceHistory();
@@ -20,7 +22,17 @@ const CTA = () => {
     },
   ];
 
+  // Android app: window.open / <a download> do nothing there - save the
+  // file on the phone and open it in the phone's PDF viewer instead
+  const cvInApp = (mode) =>
+    openPdfInApp({ remoteUrl: cvUrl, bundledUrl: CV, fileName: "Ofer_Waron_CV.pdf", mode })
+      .catch((err) => console.error("Could not open the CV PDF", err));
+
   const openCV = () => {
+    if (isNativeApp()) {
+      cvInApp("view");
+      return;
+    }
     window.open(cvUrl || CV, "_blank", "noopener,noreferrer");
   };
 
@@ -34,6 +46,10 @@ const CTA = () => {
   };
 
   const downloadCV = () => {
+    if (isNativeApp()) {
+      cvInApp("download");
+      return;
+    }
     downloadDocument("cv.pdf", "Ofer_Waron_CV.pdf").catch((err) => {
       console.error("Firebase CV download failed, using bundled copy:", err);
       downloadBundledCV();

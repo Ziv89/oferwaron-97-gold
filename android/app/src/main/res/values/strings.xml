@@ -4,4 +4,8 @@
     <string name="title_activity_main">97% Gold</string>
     <string name="package_name">com.oferwaron.gold</string>
     <string name="custom_url_scheme">com.oferwaron.gold</string>
+    <string name="notification_open">Open</string>
+    <string name="notification_exit">Exit app</string>
+    <string name="notification_channel_name">Live Alerts</string>
+    <string name="notification_channel_description">New trading alerts</string>
 </resources>

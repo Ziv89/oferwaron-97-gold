@@ -14,6 +14,7 @@ const { defineSecret } = require("firebase-functions/params");
 const admin = require("firebase-admin");
 const vision = require("@google-cloud/vision");
 const { parseCvPdf } = require("./cvParser");
+const { PLAN_NAME, PLAN_BUSINESS_DAYS, planExpiry } = require("./membershipPlan");
 
 admin.initializeApp();
 
@@ -385,11 +386,12 @@ exports.pushLiveAlert = onDocumentCreated("tradingview/alerts/tvMessages/{alertI
   const tokenDocs = (await db.collectionGroup("pushTokens").get()).docs;
   if (!tokenDocs.length) return;
 
-  // Approved members only (profiles without an approval field count as approved)
+  // Approved members whose plan hasn't ended (profiles without an approval
+  // field count as approved; no planExpiresAt = member from before the plan)
   const uids = [...new Set(tokenDocs.map((d) => d.ref.parent.parent.id))];
   const users = await db.getAll(...uids.map((uid) => db.collection("users").doc(uid)));
   const approved = new Set(users
-    .filter((u) => u.exists && (u.get("approval") || "approved") === "approved")
+    .filter((u) => u.exists && (u.get("approval") || "approved") === "approved" && !planEnded(u.data()))
     .map((u) => u.id));
   const targets = tokenDocs.filter((d) => approved.has(d.ref.parent.parent.id));
   if (!targets.length) return;
@@ -401,19 +403,12 @@ exports.pushLiveAlert = onDocumentCreated("tradingview/alerts/tvMessages/{alertI
 
   for (let i = 0; i < targets.length; i += PUSH_BATCH) {
     const batch = targets.slice(i, i + PUSH_BATCH);
+    // Data-only: the app's AlertMessagingService builds the notification itself,
+    // with "Open" and "Exit app" buttons (Firebase's automatic ones can't have buttons)
     const result = await admin.messaging().sendEachForMulticast({
       tokens: batch.map((d) => d.id),
-      notification: { title, body: message.slice(0, 500) },
-      data: { path: "/trading", alertId: event.params.alertId },
-      android: {
-        priority: "high",
-        notification: {
-          channelId: "live_alerts",
-          icon: "ic_stat_notify",
-          color: "#D4AF37",
-          sound: "default",
-        },
-      },
+      data: { title, body: message.slice(0, 500), path: "/trading", alertId: event.params.alertId },
+      android: { priority: "high", ttl: 60 * 60 * 1000 },
     });
     sent += result.successCount;
     result.responses.forEach((r, j) => {
@@ -551,7 +546,7 @@ const REVIEW_ACTIONS = {
   approve: {
     approval: "approved", verb: "✅ Payment received - approve", button: "approve",
     question: "Bit payment received? Approve this member", done: "✅ Approved",
-    after: "Payment confirmed. Their member menu updates immediately.",
+    after: `Payment confirmed. Full plan active for ${PLAN_BUSINESS_DAYS} business days.`,
   },
   reject: {
     approval: "rejected", verb: "❌ Reject", button: "reject",
@@ -561,9 +556,39 @@ const REVIEW_ACTIONS = {
   nopay: {
     approval: null, verb: "⚠️ Payment not found", button: "reject",
     question: "Couldn't find their Bit payment?", done: "⚠️ Marked as not found",
-    after: "They see it in My Account and can pay / report again. Still pending.",
+    after: "They see it in My Account and can pay / report again.",
   },
 };
+
+// ---- full plan (membershipPlan.js) ----
+// users/{uid}.planExpiresAt is what locks access (firestore.rules,
+// storage.rules, the Vercel API and the site all check it). Members from
+// before the plan have no planExpiresAt and are never locked by it.
+// subscriptions/{uid} gets the same dates for signals, streams and My Account.
+const planEnded = (user) => {
+  const expiresAt = user.planExpiresAt?.toDate?.();
+  return Boolean(expiresAt && expiresAt <= new Date());
+};
+
+const startPlan = (tx, uid, now, price) => {
+  const db = admin.firestore();
+  const expiresAt = admin.firestore.Timestamp.fromDate(planExpiry(now.toDate()));
+  tx.set(db.collection("users").doc(uid), {
+    planStartedAt: now, planExpiresAt: expiresAt, paymentStatus: "confirmed", paymentConfirmedAt: now,
+  }, { merge: true });
+  tx.set(db.collection("subscriptions").doc(uid), {
+    status: "active", plan: PLAN_NAME, startedAt: now, expiresAt,
+    price: price || null, source: "bit", cancelledAt: null,
+  }, { merge: true });
+  return expiresAt;
+};
+
+const planPrice = async () =>
+  (await admin.firestore().collection("siteData").doc("ownerDetails").get()).get("bitPrice");
+
+const formatPlanDate = (timestamp) =>
+  // The plan ends at midnight - show the last day they still have access
+  new Date(timestamp.toMillis() - 1).toLocaleDateString("en-GB", { timeZone: ALERT_TIME_ZONE });
 
 // Review links are signed with their own secret, so a leaked TradingView
 // webhook URL (which carries TV_WEBHOOK_SECRET) can't be used to forge an
@@ -649,7 +674,7 @@ async function sendOwnerWhatsApp(text, debugDoc, extra = {}) {
 
 // Access price shown on Pricing (siteData/ownerDetails.bitPrice), e.g. "₪300"
 const bitPriceText = async () => {
-  const price = (await admin.firestore().collection("siteData").doc("ownerDetails").get()).get("bitPrice");
+  const price = await planPrice();
   return price ? `₪${price}` : "-";
 };
 
@@ -678,24 +703,28 @@ exports.notifyNewRegistration = onDocumentCreated(
   }
 );
 
-// A pending member pressed "I've paid" in My Account (paymentStatus ->
-// 'reported'): ask the owner to check Bit and confirm.
+// A pending member, or one whose plan ended (renewal), pressed "I've paid" in
+// My Account (paymentStatus -> 'reported'): ask the owner to check Bit and confirm.
 exports.notifyPaymentReported = onDocumentUpdated(
   { document: "users/{uid}", secrets: [WASSENGER_TOKEN, REVIEW_LINK_SECRET] },
   async (event) => {
     const before = event.data.before.data() || {};
     const user = event.data.after.data() || {};
     if (before.paymentStatus === "reported" || user.paymentStatus !== "reported") return;
-    if ((user.approval || "approved") !== "pending") return;
+    const approval = user.approval || "approved";
+    const renewal = approval === "approved" && Boolean(user.planExpiresAt);
+    if (approval !== "pending" && !renewal) return;
     const uid = event.params.uid;
 
     const text = [
-      "💳 Bit payment reported - please check your Bit app",
+      renewal ?
+        "🔄 Bit RENEWAL payment reported - please check your Bit app" :
+        "💳 Bit payment reported - please check your Bit app",
       `Member: ${user.displayName || "-"} (${user.email || "-"})`,
       `Phone: ${user.phone || "-"}`,
       `Name on Bit: ${user.paymentName || "-"}`,
       user.paymentNote ? `Note: ${user.paymentNote}` : null,
-      `Price: ${await bitPriceText()}`,
+      `Full plan: ${await bitPriceText()} for ${PLAN_BUSINESS_DAYS} business days`,
       "",
       `✅ Payment received - approve: ${reviewLink(uid, "approve")}`,
       "",
@@ -710,10 +739,11 @@ exports.notifyPaymentReported = onDocumentUpdated(
 
 /**
  * Links from the WhatsApp messages above:
- *   approve - payment received: approval = approved, paymentStatus = confirmed
+ *   approve - payment received: approval = approved, paymentStatus = confirmed,
+ *             and the full plan starts (or restarts, for a renewal)
  *   reject  - approval = rejected
  *   nopay   - payment not found: paymentStatus back to unpaid (member is told
- *             and can report again); approval stays pending
+ *             and can report again); approval stays as it was
  *
  * GET  shows who it is and a confirm button - nothing changes yet, so
  *      WhatsApp's link preview (which opens links by itself) can't decide.
@@ -790,10 +820,13 @@ exports.reviewRegistration = onRequest(
     </dl>`;
 
     // Nothing left to do for this link
-    const done =
-      (action === "nopay" && (payment !== "reported" || current !== "pending")) ||
-      (action !== "nopay" && current === act.approval);
-    if (done) {
+    const isDone = (approval, paymentStatus) => {
+      if (action === "nopay") return paymentStatus !== "reported" || approval === "rejected";
+      // Already approved, but a renewal payment is waiting
+      if (action === "approve" && approval === "approved") return paymentStatus !== "reported";
+      return approval === act.approval;
+    };
+    if (isDone(current, payment)) {
       res.send(reviewPage("Already done", `<h1>Already handled</h1>${details(current, payment)}`));
       return;
     }
@@ -818,10 +851,21 @@ exports.reviewRegistration = onRequest(
       action === "approve" ? { approval: "approved", approvedAt: now, paymentStatus: "confirmed", paymentConfirmedAt: now } :
       action === "reject" ? { approval: "rejected", rejectedAt: now } :
       { paymentStatus: "unpaid", paymentNotFoundAt: now };
-    await userRef.set(update, { merge: true });
+    const price = action === "approve" ? await planPrice() : null;
+    // Checked again inside the transaction, so a double tap can't start two plans
+    const result = await admin.firestore().runTransaction(async (tx) => {
+      const fresh = (await tx.get(userRef)).data();
+      if (!fresh || isDone(fresh.approval || "approved", fresh.paymentStatus || "unpaid")) return { handled: true };
+      tx.set(userRef, update, { merge: true });
+      return { expiresAt: action === "approve" ? startPlan(tx, uid, now, price) : null };
+    });
+    if (result.handled) {
+      res.send(reviewPage("Already done", "<h1>Already handled</h1>"));
+      return;
+    }
     logger.info(`reviewRegistration: ${uid} ${action} (approval ${current}, payment ${payment})`);
     res.send(reviewPage("Done", `<h1>${escapeHtml(act.done)}</h1>${details(update.approval || current, update.paymentStatus || payment)}
-      <p>${escapeHtml(act.after)}</p>`));
+      <p>${escapeHtml(act.after)}${result.expiresAt ? ` Last day: ${formatPlanDate(result.expiresAt)}.` : ""}</p>`));
   }
 );
 
@@ -834,6 +878,9 @@ exports.reviewRegistration = onRequest(
  *     their refresh tokens are revoked, so the site and the Vercel stream API
  *     refuse their current session (Firestore rules already block the data
  *     the moment approval changes)
+ *   - approved by hand (Console or add-member.js --approve, e.g. paid in cash):
+ *     starts the full plan too, unless the member already has one or the owner
+ *     gave them their own subscription dates
  */
 exports.onApprovalChange = onDocumentUpdated("users/{uid}", async (event) => {
   const before = event.data.before.get("approval") || "approved";
@@ -854,6 +901,19 @@ exports.onApprovalChange = onDocumentUpdated("users/{uid}", async (event) => {
     tasks.push(admin.auth().revokeRefreshTokens(uid).catch((err) => {
       if (err.code !== "auth/user-not-found") throw err;
     }));
+  }
+  if (after === "approved") {
+    tasks.push((async () => {
+      const price = await planPrice();
+      const db = admin.firestore();
+      await db.runTransaction(async (tx) => {
+        const user = await tx.get(db.collection("users").doc(uid));
+        const sub = await tx.get(db.collection("subscriptions").doc(uid));
+        if (!user.exists || user.get("approval") !== "approved" || user.get("planExpiresAt")) return;
+        if (sub.get("expiresAt")?.toMillis?.() > Date.now()) return;
+        startPlan(tx, uid, admin.firestore.Timestamp.now(), price);
+      });
+    })());
   }
   await Promise.all(tasks);
   logger.info(`onApprovalChange: ${uid} ${before} -> ${after}`);

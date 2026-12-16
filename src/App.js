@@ -19,7 +19,7 @@ import { Analytics } from "@vercel/analytics/react";
 import { SiGmail } from 'react-icons/si';
 import {
   FaWhatsapp, FaYoutube, FaInstagram, FaTiktok, FaHome, FaChessKnight,
-  FaMoneyBillWave, FaChartBar, FaUser, FaAddressCard, FaBalanceScale, FaSignOutAlt
+  FaMoneyBillWave, FaChartBar, FaUser, FaAddressCard, FaBalanceScale, FaSignOutAlt, FaPowerOff
 } from 'react-icons/fa';
 
 // Page imports
@@ -50,12 +50,15 @@ import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { db } from './services/firebase';
 import { log } from './utils/logger';
 import { isNativeApp } from './utils/apiUrl';
+import { exitApp, initBackButton, useBackClose } from './utils/nativeApp';
 import { useIsSmallScreen, useSocialLinks } from './utils/socialLinks';
 
 const SantaLogo = SantaLogoNew; 
 // Android app: no pricing / payment screens (Google Play only allows its own
 // billing for paid digital access) - members register and pay on the website
 const IN_APP = isNativeApp();
+// Android back button: closes full screen / pop-ups, then goes back a page
+initBackButton();
 
 const LOADING_STATS = {
   dd: '...',
@@ -91,7 +94,8 @@ const LOADING_PERFORMANCE = {
 
 const LOADING_OWNER = {
   // bitPrice: membership price in ILS shown with the Bit scan code (Pricing)
-  contact: { email: '', whatsapp: '', bitPrice: null },
+  // bitLink: optional - the Bit payment link, if the scan code is ever replaced
+  contact: { email: '', whatsapp: '', bitPrice: null, bitLink: '' },
   social: { youtube: '', tradingview: '', instagram: '', tiktok: '' },
   youTubeids: []
 };
@@ -318,13 +322,15 @@ const images = Array.isArray(data.tradeViewChartImages)
             setContact({
               email: data.contact.email || '',
               whatsapp: data.contact.whatsapp || '',
-              bitPrice: price
+              bitPrice: price,
+              bitLink: data.bitLink || ''
             });
           } else {
             setContact({
               email: data.email || '',
               whatsapp: data.whatsapp || '',
-              bitPrice: price
+              bitPrice: price,
+              bitLink: data.bitLink || ''
             });
           }
 
@@ -420,8 +426,10 @@ const images = Array.isArray(data.tradeViewChartImages)
 // roll across the gold while it brightens and warms in a slow pulse (CSS only)
 const Header = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  // Android app: the Back button closes the menu
+  useBackClose(isMobileMenuOpen, () => setIsMobileMenuOpen(false));
 
-  const { user, isApproved, logout } = useAuth();
+  const { user, isApproved, loading, logout } = useAuth();
   // Major features (Strategy, Live Trading, Pricing, YouTube, Performance
   // Report, About, WhatsApp Group) are for signed-in, approved members
   // only; everyone else sees Home, Contact and Member Login.
@@ -441,7 +449,9 @@ const Header = () => {
     ] : []),
     { to: '/contact', label: 'Contact' },
     ...(approvedMember ? [{ to: '/vip', label: 'WhatsApp Group', member: true, whatsapp: true }] : []),
-    // Signed in: no My Account tab (the Sign out button stays); signed out: Member Login
+    // Waiting for payment / approval, or the plan ended: My Account (pay / renew there).
+    // Live members: no My Account tab (the Sign out button stays). Signed out: Member Login
+    ...(user && !loading && !approvedMember ? [{ to: '/members', label: 'My Account', member: true }] : []),
     ...(user ? [] : [{ to: '/login', label: 'Member Login', member: true }]),
   ];
 
@@ -482,6 +492,13 @@ const Header = () => {
               <FaSignOutAlt aria-hidden="true" /> Sign out
             </button>
           )}
+
+          {/* Android app only - apps have no close button of their own */}
+          {IN_APP && (
+            <button type="button" className="nav-signout nav-exit" onClick={exitApp}>
+              <FaPowerOff aria-hidden="true" /> Exit
+            </button>
+          )}
         </div>
       </nav>
 
@@ -518,6 +535,19 @@ const Header = () => {
               <FaSignOutAlt aria-hidden="true" /> Sign out
             </button>
           )}
+
+          {IN_APP && (
+            <button
+              type="button"
+              className="nav-signout nav-signout-mobile nav-exit"
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                exitApp();
+              }}
+            >
+              <FaPowerOff aria-hidden="true" /> Exit
+            </button>
+          )}
         </nav>
       )}
     </header>
@@ -527,7 +557,7 @@ const Header = () => {
 // ============================================
 // FOOTER COMPONENT
 // ============================================
-// Every footer icon has its own color - links with the same text share one (e.g. both "YouTube" links)
+// Every footer icon has its own color
 const FOOTER_ICON_COLORS = {
   home: '#4FC3F7',
   strategy: '#9B7EDE',
@@ -598,11 +628,6 @@ const Footer = () => {
           {approvedMember && !IN_APP && (
             <NavLink to="/pricing" className="footer-link">
               <FaMoneyBillWave className="footer-link-icon" style={{ color: FOOTER_ICON_COLORS.pricing }} />Pricing
-            </NavLink>
-          )}
-          {approvedMember && (
-            <NavLink to="/youtube" className="footer-link">
-              <FaYoutube className="footer-link-icon" style={{ color: FOOTER_ICON_COLORS.youtube }} />YouTube
             </NavLink>
           )}
           {approvedMember && (

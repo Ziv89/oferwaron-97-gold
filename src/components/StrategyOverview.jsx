@@ -9,6 +9,7 @@
 // Full screen (like the Live Alerts chat).
 // ============================================
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useBackClose } from '../utils/nativeApp';
 import { createPortal } from 'react-dom';
 import { FaExpand, FaCompress } from 'react-icons/fa';
 import CoinLoader from './CoinLoader';
@@ -82,6 +83,9 @@ export default function StrategyOverview() {
   const [fullscreen, setFullscreen] = useState(false);
 
   const toggleFullscreen = useCallback(() => setFullscreen((f) => !f), []);
+
+  // Android app: the Back button leaves full screen
+  useBackClose(fullscreen, () => setFullscreen(false));
 
   // Esc leaves full screen; the page behind doesn't scroll meanwhile
   useEffect(() => {

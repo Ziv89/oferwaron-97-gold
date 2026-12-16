@@ -9,6 +9,7 @@ import { useOwnerDetails } from '../App';
 import { useScancodeImageState, SCANCODE } from '../services/scancodeImages';
 import { WhatsAppQrButton, ScancodeLightbox } from '../components/WhatsAppQr';
 import { BitLogo, formatIls, PRICE_QR_ALT } from '../components/BitPay';
+import { PLAN_BUSINESS_DAYS } from '../utils/membershipPlan';
 import { SiGmail } from 'react-icons/si';
 import { FaWhatsapp } from 'react-icons/fa';
 import '../styles/auth.css';
@@ -75,7 +76,7 @@ function Pricing() {
         <p className="strategy-subtitle text-center bit-access-price">
           {contact.bitPrice ? (
             <>
-              WhatsApp group and Live trading  access price: <span className="bit-access-price-amount">{formatIls(contact.bitPrice)}</span>
+              Full plan (WhatsApp group and Live Trading): <span className="bit-access-price-amount">{formatIls(contact.bitPrice)}</span> for {PLAN_BUSINESS_DAYS} business days
             </>
           ) : (
             <>

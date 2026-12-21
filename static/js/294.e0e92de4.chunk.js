@@ -1,2 +1,0 @@
-"use strict";(self.webpackChunkoferwaron_97_gold=self.webpackChunkoferwaron_97_gold||[]).push([[294],{294(e,n,o){o.d(n,{FileOpener:()=>r});const r=(0,o(403).F3)("FileOpener")}}]);
-//# sourceMappingURL=294.e0e92de4.chunk.js.map

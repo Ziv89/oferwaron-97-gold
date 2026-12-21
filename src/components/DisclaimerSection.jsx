@@ -11,7 +11,7 @@ import { FaFileAlt, FaFileDownload } from 'react-icons/fa';
 import BundledDisclaimer from '../assets/files/disclaimer.pdf';
 import { fetchDocumentUrl, downloadDocument } from '../services/documents';
 import { isNativeApp } from '../utils/apiUrl';
-import { openPdfInApp } from '../utils/nativeApp';
+import { useInAppPdf } from './InAppPdf';
 
 // Uploaded as documents/disclaimer.pdf (or documents/disclaimer, no extension)
 const STORAGE_NAMES = ['disclaimer.pdf', 'disclaimer'];
@@ -61,15 +61,17 @@ export default function DisclaimerSection() {
     };
   }, []);
 
-  // Android app: window.open / <a download> do nothing there - save the
-  // file on the phone and open it in the phone's PDF viewer instead
-  const inApp = (mode) =>
-    openPdfInApp({ remoteUrl: doc.url, bundledUrl: BundledDisclaimer, fileName: SAVE_AS, mode })
-      .catch((err) => console.error('Could not open the disclaimer PDF', err));
+  // Android app: window.open / <a download> do nothing there - the PDF is
+  // shown inside the app instead
+  const { openPdf: openInApp, pdfViewer } = useInAppPdf({
+    title: 'Disclaimer & Terms of Use',
+    fileName: SAVE_AS,
+    bundledUrl: BundledDisclaimer,
+  });
 
   const openPdf = () => {
     if (isNativeApp()) {
-      inApp('view');
+      openInApp('view', doc.url);
       return;
     }
     window.open(doc.url || BundledDisclaimer, '_blank', 'noopener,noreferrer');
@@ -86,7 +88,7 @@ export default function DisclaimerSection() {
 
   const downloadPdf = () => {
     if (isNativeApp()) {
-      inApp('download');
+      openInApp('download', doc.url);
       return;
     }
     if (!doc.name) {
@@ -101,6 +103,7 @@ export default function DisclaimerSection() {
 
   return (
     <section className="strategy-section" id="disclaimer" ref={sectionRef}>
+      {pdfViewer}
       <div className="strategy-principle-card strategy-gold-panel">
         <h2 className="strategy-card-title">⚖️ Disclaimer &amp; Terms of Use</h2>
         <p className="strategy-principle-text">

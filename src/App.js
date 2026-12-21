@@ -3,13 +3,17 @@
 // All data fetched from Firebase siteData collection
 // ============================================
 import React, { useState, useEffect, createContext, useContext } from 'react';
-import { BrowserRouter, Routes, Route, NavLink, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, NavLink, Navigate, useLocation, useNavigationType } from 'react-router-dom';
 import './styles/styles.css';
 import './styles/responsive-overrides.css';
 // Emerald hybrid (tabs + text) - variant set by data-hybrid in public/index.html
 import './styles/hybrid-theme.css';
-// Readability fixes for tabs + gold text (keep last)
+// How to Use page, "Safe to use" cards and the date of birth picker
+import './styles/guide.css';
+// Readability fixes for tabs + gold text
 import './styles/visibility.css';
+// Phone layout, also with enlarged system text (keep last)
+import './styles/small-screen.css';
 // Main logo: OferNewLogo = the jeweled Santa + "OferWaron" with the silk background removed
 // (transparent; OferNewLogo.png is the full-quality copy). To revert:
 //   import SantaLogoNew from './assets/images/SantaLogoSparkle.webp';
@@ -19,7 +23,7 @@ import { Analytics } from "@vercel/analytics/react";
 import { SiGmail } from 'react-icons/si';
 import {
   FaWhatsapp, FaYoutube, FaInstagram, FaTiktok, FaHome, FaChessKnight,
-  FaMoneyBillWave, FaChartBar, FaUser, FaAddressCard, FaBalanceScale, FaSignOutAlt, FaPowerOff
+  FaMoneyBillWave, FaChartBar, FaUser, FaAddressCard, FaBalanceScale, FaSignOutAlt, FaPowerOff, FaQuestionCircle
 } from 'react-icons/fa';
 
 // Page imports
@@ -38,6 +42,7 @@ import LiveStream from './pages/LiveStream';
 import VipLounge from './pages/VipLounge';
 import Privacy from './pages/Privacy';
 import DeleteAccount from './pages/DeleteAccount';
+import Guide from './pages/Guide';
 
 // Auth
 import { AuthProvider, useAuth } from './contexts/AuthContext';
@@ -432,11 +437,13 @@ const Header = () => {
   const { user, isApproved, loading, logout } = useAuth();
   // Major features (Strategy, Live Trading, Pricing, YouTube, Performance
   // Report, About, WhatsApp Group) are for signed-in, approved members
-  // only; everyone else sees Home, Contact and Member Login.
+  // only; everyone else sees Home, How to Use, Contact and Member Login.
   const approvedMember = Boolean(user && isApproved);
 
   const navLinks = [
     { to: '/', label: 'Home' },
+    ...(approvedMember ? [{ to: '/about', label: 'About' }] : []),
+    { to: '/guide', label: 'How to Use' },
     ...(approvedMember ? [
       { to: '/strategy', label: 'Strategy' },
       { to: '/trading', label: 'Live Trading' },
@@ -445,7 +452,6 @@ const Header = () => {
     ] : []),
     ...(approvedMember ? [
       { to: '/performance', label: 'Performance Report' },
-      { to: '/about', label: 'About' },
     ] : []),
     { to: '/contact', label: 'Contact' },
     ...(approvedMember ? [{ to: '/vip', label: 'WhatsApp Group', member: true, whatsapp: true }] : []),
@@ -560,6 +566,7 @@ const Header = () => {
 // Every footer icon has its own color
 const FOOTER_ICON_COLORS = {
   home: '#4FC3F7',
+  guide: '#26C6DA',
   strategy: '#9B7EDE',
   pricing: '#85BB65',
   youtube: '#FF0000',
@@ -614,6 +621,9 @@ const Footer = () => {
           <h4 className="footer-section-heading">Quick Links</h4>
           <NavLink to="/" className="footer-link">
             <FaHome className="footer-link-icon" style={{ color: FOOTER_ICON_COLORS.home }} />Home
+          </NavLink>
+          <NavLink to="/guide" className="footer-link">
+            <FaQuestionCircle className="footer-link-icon" style={{ color: FOOTER_ICON_COLORS.guide }} />How to Use
           </NavLink>
           {approvedMember && (
             <NavLink to="/strategy" className="footer-link">
@@ -680,6 +690,16 @@ const Footer = () => {
   );
 };
 
+// A link opens the new page at its top; Back keeps the browser's own position
+const ScrollToTop = () => {
+  const { pathname, hash } = useLocation();
+  const navigationType = useNavigationType();
+  useEffect(() => {
+    if (!hash && navigationType !== 'POP') window.scrollTo(0, 0);
+  }, [pathname, hash, navigationType]);
+  return null;
+};
+
 // ============================================
 // MAIN APP
 // ============================================
@@ -688,12 +708,13 @@ function App() {
     <FirebaseDataProvider>
       <AuthProvider>
       <BrowserRouter>
+        <ScrollToTop />
         <div className="app">
           <Header />
           <main className="main">
             <Routes>
               <Route path="/" element={<Home />} />
-              {/* Public: Home, Contact, Login.
+              {/* Public: Home, How to Use, Contact, Login.
                   Everything else needs a signed-in, approved member. */}
               <Route
                 path="/strategy"
@@ -737,6 +758,7 @@ function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route path="/guide" element={<Guide />} />
               <Route path="/contact" element={<Contact />} />
               <Route
                 path="/about"

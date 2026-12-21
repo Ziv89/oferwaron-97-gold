@@ -3,11 +3,31 @@
 // Videos loaded dynamically from Firebase youTubeids array
 // First video = featured/main, rest displayed in responsive grid
 // ============================================
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useSiteConfig, useOwnerDetails } from '../App';
 import Seo from '../components/Seo';
 import CoinLoader from '../components/CoinLoader';
 import { LoadingImage, LoadingFrame } from '../components/LoadingMedia';
+
+// ============================================
+// VIDEO AVAILABILITY CHECK
+// YouTube's oEmbed endpoint answers 200 for a playable video and an error
+// (400 / 401 / 403 / 404) for one that is deleted, private, blocked or not
+// embeddable. If the check itself fails (offline, blocked request), the
+// video is kept rather than hidden by mistake.
+// ============================================
+const availabilityCache = new Map();
+
+const isVideoAvailable = (videoId) => {
+  if (!availabilityCache.has(videoId)) {
+    const url = `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`;
+    availabilityCache.set(
+      videoId,
+      fetch(url).then(res => res.ok).catch(() => true)
+    );
+  }
+  return availabilityCache.get(videoId);
+};
 
 // ============================================
 // VIDEO CARD COMPONENT
@@ -91,24 +111,37 @@ function YouTube() {
   const { loading: configLoading } = useSiteConfig();
   const { social, youTubeids, loading: ownerLoading } = useOwnerDetails();
 
-  const loading = configLoading || ownerLoading;
+  // Only videos that YouTube reports as available (null = still checking)
+  const [availableIds, setAvailableIds] = useState(null);
+
+  useEffect(() => {
+    if (ownerLoading) return undefined;
+    const ids = (youTubeids || []).filter(Boolean);
+    let cancelled = false;
+    Promise.all(ids.map(isVideoAvailable)).then(results => {
+      if (!cancelled) setAvailableIds(ids.filter((_, i) => results[i]));
+    });
+    return () => { cancelled = true; };
+  }, [youTubeids, ownerLoading]);
+
+  const loading = configLoading || ownerLoading || availableIds === null;
 
   // YouTube channel URL from Firebase
   const YOUTUBE_CHANNEL = social.youtube || 'https://www.youtube.com/@Oferwv';
 
   // Memoize video processing to prevent unnecessary recalculations
   const { featuredVideo, gridVideos } = useMemo(() => {
-    if (!youTubeids || youTubeids.length === 0) {
+    if (!availableIds || availableIds.length === 0) {
       return { featuredVideo: null, gridVideos: [] };
     }
-    
-    // First video ID is the featured/main video
-    const featured = youTubeids[0];
+
+    // First available video is the featured/main video
+    const featured = availableIds[0];
     // Rest of the videos go into the grid
-    const grid = youTubeids.slice(1);
-    
+    const grid = availableIds.slice(1);
+
     return { featuredVideo: featured, gridVideos: grid };
-  }, [youTubeids]);
+  }, [availableIds]);
 
   // Show loading state
   if (loading) {

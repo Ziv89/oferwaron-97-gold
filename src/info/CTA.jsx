@@ -6,7 +6,7 @@ import { LoadingImage } from "../components/LoadingMedia";
 import { usePerformanceHistory } from "../App";
 import { useDocumentUrl, downloadDocument } from "../services/documents";
 import { isNativeApp } from "../utils/apiUrl";
-import { openPdfInApp } from "../utils/nativeApp";
+import { useInAppPdf } from "../components/InAppPdf";
 
 const CTA = () => {
   const { loading: perfLoading } = usePerformanceHistory();
@@ -22,15 +22,17 @@ const CTA = () => {
     },
   ];
 
-  // Android app: window.open / <a download> do nothing there - save the
-  // file on the phone and open it in the phone's PDF viewer instead
-  const cvInApp = (mode) =>
-    openPdfInApp({ remoteUrl: cvUrl, bundledUrl: CV, fileName: "Ofer_Waron_CV.pdf", mode })
-      .catch((err) => console.error("Could not open the CV PDF", err));
+  // Android app: window.open / <a download> do nothing there - the PDF is
+  // shown inside the app instead
+  const { openPdf, pdfViewer } = useInAppPdf({
+    title: "Ofer Waron - CV",
+    fileName: "Ofer_Waron_CV.pdf",
+    bundledUrl: CV,
+  });
 
   const openCV = () => {
     if (isNativeApp()) {
-      cvInApp("view");
+      openPdf("view", cvUrl);
       return;
     }
     window.open(cvUrl || CV, "_blank", "noopener,noreferrer");
@@ -47,7 +49,7 @@ const CTA = () => {
 
   const downloadCV = () => {
     if (isNativeApp()) {
-      cvInApp("download");
+      openPdf("download", cvUrl);
       return;
     }
     downloadDocument("cv.pdf", "Ofer_Waron_CV.pdf").catch((err) => {
@@ -58,6 +60,7 @@ const CTA = () => {
 
   return (
     <div className="cta-section">
+      {pdfViewer}
       {/* Scrollable content area */}
       <div className="about-panel-scroll">
         <div className="about-me-block">

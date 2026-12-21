@@ -6,11 +6,12 @@
 // full plan with Bit and the owner confirms it (see BitPaymentStep).
 // ============================================
 import React, { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import Seo from '../components/Seo';
 import { useAuth, takeSignedOutElsewhere } from '../contexts/AuthContext';
 import { useOwnerDetails } from '../App';
 import { formatIls } from '../components/BitPay';
+import BirthDatePicker from '../components/BirthDatePicker';
 import { PLAN_BUSINESS_DAYS } from '../utils/membershipPlan';
 import '../styles/auth.css';
 
@@ -23,12 +24,6 @@ const normalizePhone = (value) => {
 };
 
 const MIN_PASSWORD = 8;
-
-// Today as YYYY-MM-DD (local time) - the latest valid date of birth
-const todayIso = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 
 const friendlyError = (code) => {
   switch (code) {
@@ -97,7 +92,7 @@ export default function Login() {
         setError('Please enter a valid phone number, e.g. +972 50 123 4567.');
         return;
       }
-      if (!dateOfBirth || dateOfBirth > todayIso()) {
+      if (!dateOfBirth) {
         setError('Please enter a valid date of birth.');
         return;
       }
@@ -189,20 +184,24 @@ export default function Login() {
           <div className="auth-form">
             {mode === 'register' && (
               <>
+                <label className="auth-field-label" htmlFor="register-name">Full name</label>
                 <input
+                  id="register-name"
                   type="text"
                   className="contact-input"
-                  placeholder="Full name"
+                  placeholder="First and last name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   onKeyDown={onKeyDown}
                   autoComplete="name"
                   maxLength={80}
                 />
+                <label className="auth-field-label" htmlFor="register-phone">Phone number</label>
                 <input
+                  id="register-phone"
                   type="tel"
                   className="contact-input"
-                  placeholder="Phone number (e.g. +972 50 123 4567)"
+                  placeholder="+972 50 123 4567"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   onKeyDown={onKeyDown}
@@ -210,28 +209,22 @@ export default function Login() {
                   inputMode="tel"
                   maxLength={24}
                 />
-                {/* Date inputs show no placeholder, so it gets a visible label */}
-                <label className="auth-field-label" htmlFor="register-dob">
-                  Date of birth
-                </label>
-                <input
+                <label className="auth-field-label" htmlFor="register-dob">Date of birth</label>
+                <BirthDatePicker
                   id="register-dob"
-                  type="date"
-                  className="contact-input"
                   value={dateOfBirth}
-                  onChange={(e) => setDateOfBirth(e.target.value)}
+                  onChange={setDateOfBirth}
                   onKeyDown={onKeyDown}
-                  autoComplete="bday"
-                  min="1900-01-01"
-                  max={todayIso()}
                 />
               </>
             )}
 
+            <label className="auth-field-label" htmlFor="auth-email">Email address</label>
             <input
+              id="auth-email"
               type="email"
               className="contact-input"
-              placeholder="Email address"
+              placeholder="name@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               onKeyDown={onKeyDown}
@@ -239,15 +232,26 @@ export default function Login() {
             />
 
             {mode !== 'reset' && (
-              <input
-                type="password"
-                className="contact-input"
-                placeholder={mode === 'register' ? `Password (at least ${MIN_PASSWORD} characters)` : 'Password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                onKeyDown={onKeyDown}
-                autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-              />
+              <>
+                <label className="auth-field-label" htmlFor="auth-password">Password</label>
+                <input
+                  id="auth-password"
+                  type="password"
+                  className="contact-input"
+                  placeholder={mode === 'register' ? `At least ${MIN_PASSWORD} characters` : 'Your password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  onKeyDown={onKeyDown}
+                  autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                />
+              </>
+            )}
+
+            {mode === 'register' && (
+              <p className="member-hint">
+                Your details are used only to run your membership and are never sold. You can
+                delete your account at any time. <Link to="/privacy">Privacy Policy</Link>
+              </p>
             )}
 
             {error && <p className="auth-error">{error}</p>}

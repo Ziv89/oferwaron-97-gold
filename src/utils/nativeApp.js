@@ -6,7 +6,7 @@
 //   initBackButton()       - Android back button: closes full screen / pop-ups
 //                            first, then goes back a page, then minimises
 //   useBackClose(on, fn)   - register a pop-up / full-screen view with it
-//   openPdfInApp(...)      - "View PDF" / "Download PDF" inside the app, where
+//   loadPdfInApp(...)      - "View PDF" / "Download PDF" inside the app, where
 //                            window.open and <a download> do nothing
 // ============================================
 import { useEffect, useRef } from 'react';
@@ -100,25 +100,31 @@ async function savePdf({ remoteUrl, bundledUrl, fileName, directory }) {
   return uri;
 }
 
-// mode 'view'     -> opens in the phone's PDF viewer
-// mode 'download' -> saves to Documents and opens it; if the phone doesn't
-//                    allow that, the share sheet lets the member save it
-//                    (Files, Drive, WhatsApp, ...)
-export async function openPdfInApp({ remoteUrl, bundledUrl, fileName, mode }) {
-  const { FileOpener } = await import('@capacitor-community/file-opener');
-  const openFile = (uri) => FileOpener.open({ filePath: uri, contentType: 'application/pdf', openWithDefault: true });
+const base64ToBytes = (base64) => Uint8Array.from(atob(base64), (ch) => ch.charCodeAt(0));
 
-  if (mode === 'view') {
-    await openFile(await savePdf({ remoteUrl, bundledUrl, fileName, directory: 'Cache' }));
-    return;
+// The PDF's bytes, for the app's own viewer (components/InAppPdf.jsx)
+// mode 'view'     -> { data, saved: false }
+// mode 'download' -> also saves it to Documents: { data, saved: true }. If the
+//                    phone doesn't allow that, the share sheet lets the member
+//                    save it (Files, Drive, WhatsApp, ...)
+export async function loadPdfInApp({ remoteUrl, bundledUrl, fileName, mode }) {
+  const { Filesystem } = await import('@capacitor/filesystem');
+  const read = async (uri) => base64ToBytes((await Filesystem.readFile({ path: uri })).data);
+
+  if (mode === 'download') {
+    try {
+      const uri = await savePdf({ remoteUrl, bundledUrl, fileName, directory: 'Documents' });
+      return { data: await read(uri), saved: true };
+    } catch (err) {
+      console.warn('Saving to Documents failed, opening the share sheet', err);
+    }
   }
 
-  try {
-    await openFile(await savePdf({ remoteUrl, bundledUrl, fileName, directory: 'Documents' }));
-  } catch (err) {
-    console.warn('Saving to Documents failed, opening the share sheet', err);
-    const uri = await savePdf({ remoteUrl, bundledUrl, fileName, directory: 'Cache' });
+  const uri = await savePdf({ remoteUrl, bundledUrl, fileName, directory: 'Cache' });
+  if (mode === 'download') {
     const { Share } = await import('@capacitor/share');
-    await Share.share({ title: fileName, files: [uri], dialogTitle: 'Save PDF' });
+    // Closing the share sheet rejects - the document is still shown
+    await Share.share({ title: fileName, files: [uri], dialogTitle: 'Save PDF' }).catch(() => {});
   }
+  return { data: await read(uri), saved: false };
 }

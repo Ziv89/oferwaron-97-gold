@@ -1,0 +1,157 @@
+/* ============================================
+   guide.css - How to Use page, "Safe to use" cards, Home sections
+   ============================================ */
+#the-app, #first-steps, #daily-use, #safety, #help { scroll-margin-top: 16px; }
+
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 16px;
+  max-width: 900px;
+  margin: 24px auto 0;
+}
+
+@media (min-width: 640px) {
+  .guide-grid--pairs { grid-template-columns: 1fr 1fr; }
+}
+
+.strategy-page .guide-title,
+.strategy-page .guide-title .get-in-touch-shimmer { font-size: clamp(1.6rem, 5vw, 2.4rem) !important; line-height: 1.25; white-space: normal !important; min-width: 0 !important; max-width: 100% !important; }
+
+.guide-card {
+  padding: 18px 20px;
+  text-align: left;
+  color: #f5f5f5;
+  background: rgba(14, 12, 6, 0.86);
+  border: 1px solid rgba(212, 175, 55, 0.6);
+  border-radius: 14px;
+}
+
+.guide-card h3,
+.guide-card summary {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #ffd700;
+}
+
+.guide-card h3 svg { margin-right: 6px; vertical-align: -2px; }
+.guide-card p { margin: 8px 0 0; font-size: 1rem; line-height: 1.55; color: #f5f5f5; }
+.guide-card a { color: #ffd700; text-decoration: underline; }
+
+.guide-help { display: grid; gap: 10px; max-width: 800px; margin: 24px auto 0; }
+.guide-card summary { cursor: pointer; }
+
+.guide-steps { list-style: none; }
+
+.guide-note {
+  max-width: 900px;
+  margin: 16px auto 0;
+  padding: 14px 18px;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: #ffe9b0;
+  background: rgba(70, 30, 0, 0.88);
+  border: 1px solid #e08a1e;
+  border-radius: 12px;
+}
+
+.guide-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin: 18px auto 0;
+}
+
+.guide-links a {
+  padding: 10px 16px;
+  font-weight: 600;
+  color: #ffd700;
+  text-decoration: none;
+  background: rgba(14, 12, 6, 0.86);
+  border: 1px solid rgba(212, 175, 55, 0.6);
+  border-radius: 999px;
+}
+
+.guide-links a:hover { border-color: #ffd700; background: rgba(50, 40, 8, 0.92); }
+
+/* ---------- Date of birth (BirthDatePicker) ---------- */
+.dob-field { position: relative; }
+.auth-form .dob-field .contact-input { padding-right: 3.5rem; }
+
+.dob-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 100%;
+  font-size: 1.2rem;
+  color: #ffd700;
+  background: none;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.dob-hint {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+  text-align: left;
+  color: rgba(245, 245, 245, 0.75);
+}
+.dob-hint.is-error { color: #ffb4b4; }
+
+.dob-panel {
+  margin-top: 0.6rem;
+  padding: 0.8rem;
+  background: #17140b;
+  border: 1px solid rgba(212, 175, 55, 0.5);
+  border-radius: 12px;
+  outline: none;
+}
+
+.dob-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; margin-bottom: 0.7rem; }
+.dob-steps button {
+  min-height: 40px;
+  font: inherit;
+  font-size: 0.9rem;
+  color: rgba(245, 245, 245, 0.85);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid rgba(212, 175, 55, 0.25);
+  cursor: pointer;
+}
+.dob-steps button.is-current { font-weight: 700; color: #ffd700; border-color: #ffd700; }
+.dob-steps button:disabled { opacity: 0.45; cursor: default; }
+
+.dob-caption { margin: 0.6rem 0 0.35rem; font-size: 0.8rem; text-align: left; color: rgba(245, 245, 245, 0.75); }
+
+.dob-grid { display: grid; gap: 0.35rem; }
+.dob-grid--decades { grid-template-columns: repeat(4, 1fr); }
+.dob-grid--years { grid-template-columns: repeat(5, 1fr); }
+.dob-grid--months { grid-template-columns: repeat(3, 1fr); }
+.dob-grid--days { grid-template-columns: repeat(7, 1fr); }
+
+.dob-cell {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  font: inherit;
+  font-size: 0.95rem;
+  color: #f5f5f5;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.dob-cell:hover:not(:disabled) { border-color: #ffd700; }
+.dob-cell.is-selected { font-weight: 700; color: #1a1400; background: #ffd700; }
+.dob-cell:disabled { opacity: 0.3; cursor: not-allowed; }
+
+.dob-toggle:focus-visible,
+.dob-steps button:focus-visible,
+.dob-cell:focus-visible { outline: 2px solid #ffd700; outline-offset: 2px; }
